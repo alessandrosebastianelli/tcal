@@ -58,9 +58,10 @@ event_edit() {
   event_pick "${CUR:-}" || return 0
   local f="$PICK" c
   cat "$f"
-  echo "1) edit in editor  2) create/open linked note"
+  echo "1) edit in editor  2) create/open linked note  3) record audio for this event"
   ask c "Choice" 1
   if [ "$c" = 2 ]; then event_note "$f"; return; fi
+  if [ "$c" = 3 ]; then event_record "$f"; return; fi
   edit_file "$f"
   local d s e t new
   d=$(field "$f" date); s=$(norm_time "$(field "$f" start)"); e=$(norm_time "$(field "$f" end)"); t=$(field "$f" title)

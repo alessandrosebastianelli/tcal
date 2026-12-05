@@ -34,7 +34,7 @@ transcribe() {
 process_audio() {
   have ffmpeg && have "$WHISPER_BIN" && [ -f "$WHISPER_MODEL" ] || { echo "ffmpeg, $WHISPER_BIN or model missing. Audio kept; run install.sh, then: tcal process FILE"; return 1; }
   local title LANG_A tmp i=0 f who orig="" en="" summary="" w secret=0 PASS=""
-  ask title "Title of this recording" "Recording"
+  ask title "Title of this recording" "${REC_TITLE:-Recording}"
   ask LANG_A "Spoken language (it | en | auto)" auto
   if confirm "Private (encrypt note and audio)?"; then get_pass new || return 1; secret=1; fi
   tmp=$(mktemp -d) || return 1
@@ -67,5 +67,27 @@ process_audio() {
     case "$f" in "$DATA"/audio/*.wav) rm -f "$f" ;; esac
   done
   rm -rf "$tmp"
+  LAST_NOTE="$note"
   echo "Note saved: ${note#$DATA/}"
+}
+# Record and attach the result to an event.
+event_record() {
+  local rel old=""
+  rel=$(field "$1" note)
+  if [ -n "$rel" ]; then
+    if [ -f "$DATA/$rel" ]; then old="$DATA/$rel"; elif [ -f "$DATA/$rel.gpg" ]; then old="$DATA/$rel.gpg"; fi
+  fi
+  LAST_NOTE=""; REC_TITLE="$(field "$1" title)"
+  record
+  REC_TITLE=""
+  [ -n "$LAST_NOTE" ] || return 1
+  if [ -z "$old" ]; then
+    set_field "$1" note "${LAST_NOTE#$DATA/}"; echo "Linked to the event."
+  elif [[ "$old" != *.gpg && "$LAST_NOTE" != *.gpg ]]; then
+    # Append everything after the front matter to the existing note.
+    { echo; awk 'n>=2{print} /^---$/{n++}' "$LAST_NOTE"; } >> "$old" && rm -f "$LAST_NOTE"
+    echo "Appended to ${old#$DATA/}"
+  else
+    echo "The event already has a note and one of the two is encrypted: the recording stays in ${LAST_NOTE#$DATA/} (not linked)."
+  fi
 }

@@ -47,6 +47,11 @@ Templates: meeting, 1-on-1, project-review, working-group, conference-talk, pape
 daily-journal, family-personal. A new note with the same title as an earlier one carries over
 its open actions and open questions. The editor is `$EDITOR`, otherwise vim or nano.
 
+### Linking notes to events
+Press `e` (or run `tcal edit`), pick the event, then choose `2` for a text note or `3` to record.
+A recording is appended to the existing note; if either one is encrypted it stays in a separate,
+unlinked note. `tcal record` creates a note that is not linked to any event.
+
 ## 5. Tasks
 Write actions in a note as:
 
