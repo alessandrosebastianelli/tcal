@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views notes tasks crypto export stats remind voice sync ui; do
+for f in common theme anim date events views notes tasks crypto export stats extras menu remind voice sync ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 
@@ -22,6 +22,13 @@ Usage: tcal [command]
   free [DATE]                    free slots between 09:00 and 18:00
   categories                     manage categories
   stats                          statistics pages
+  upcoming                       next 7 days, deadlines, countdowns
+  report                         weekly report
+  timer start|stop|status|report time tracking
+  pomodoro                       countdown timer with notification
+  countdown [add|delete]         days left to deadlines
+  duplicate                      copy an event to another date
+  backup | autosync | doctor     encrypted backup, auto-sync on/off, setup check
   editor                         choose the text editor
   record                         record and transcribe a meeting or voice note
   process AUDIO...               transcribe existing audio (mic [system])
@@ -47,6 +54,15 @@ case "$cmd" in
   free) free_slots "${1:-$(today)}" ;;
   categories) category_menu ;;
   stats) stats_menu ;;
+  upcoming) upcoming ;;
+  report) weekly_report ;;
+  timer) case "${1:-status}" in start) timer_start ;; stop) timer_stop ;; report) timer_report ;; *) timer_status ;; esac ;;
+  pomodoro) pomodoro ;;
+  countdown) case "${1:-list}" in add) countdown_add ;; delete) countdown_delete ;; *) countdown_list ;; esac ;;
+  backup) backup ;;
+  autosync) toggle_autosync ;;
+  duplicate) event_duplicate ;;
+  doctor) doctor ;;
   editor) choose_editor ;;
   record) record ;;
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_audio "$@" ;;

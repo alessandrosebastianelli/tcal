@@ -1,7 +1,7 @@
 # Full-screen interface with keyboard and mouse (xterm SGR mouse protocol).
 mouse_on() { printf '\033[?1000h\033[?1006h'; stty -echo 2>/dev/null; }
 mouse_off() { printf '\033[?1000l\033[?1006l'; stty echo 2>/dev/null; }
-COMMANDS='ymwdhjkltgaexnirTDscSEOAXP[]'
+COMMANDS='ymwdhjkltgaexnirTDscSEOAXPUM12345[]'
 # After an action, a command key runs immediately; any other key goes back.
 pause() {
   local k rest
@@ -21,14 +21,13 @@ footer() {
   echo
 }
 draw() {
-  printf '\033[1;38;5;111m tcal \033[0;38;5;103m| %s view | %s\033[0m\n\n' "$view" "$CUR"
+  menu_bar; printf '\n'
+  printf '\033[1;38;5;111m tcal \033[0;38;5;103m| %s view | %s\033[0m\n' "$view" "$CUR"
   "view_$view" "$CUR"
   echo
   stats_line
-  footer y:ear m:onth w:eek d:ay t:oday g:oto
-  footer a:dd e:'dit/note' x:delete n:otes i:'quick note' r:ecord
-  footer T:asks D:one s:earch c:ategories S:ync E:'ics' X:'export notes' P:'stats' O:'editor' A:nimation q:uit
-  printf '\033[2mArrows/hjkl move, [ ] month. Mouse: click a day, event or button; wheel changes month.\033[0m'
+  footer M:enu a:dd e:dit i:'quick note' t:oday U:pcoming q:uit
+  printf '\033[2m1-5 or Space: menus | arrows move | click a day, event, menu or button\033[0m'
 }
 # Translate a left click at column $1, row $2 into a selection or a command key.
 click() {
@@ -36,6 +35,8 @@ click() {
   total=$(printf '%s\n' "$SCREEN" | wc -l); rows=$(tput lines 2>/dev/null || echo 999)
   [ $total -gt $rows ] && y=$((y+total-rows))
   line=$(printf '%s\n' "$SCREEN" | sed -n "${y}p" | sed $'s/\033\\[[0-9;]*m//g')
+  # Menu bar
+  if [ $y = 1 ]; then line=$(menu_at $x); [ -n "$line" ] && NEXT=$((line+1)); return; fi
   # Footer buttons
   if [[ "$line" =~ ^\[[a-zA-Z]\] ]]; then
     before=${line:0:$x}
@@ -89,6 +90,7 @@ read_input() {
 ui_main() {
   [ -t 0 ] || die "The interface needs a terminal. See: tcal help"
   view=week; NEXT=""; IN_UI=1; CUR=$(today)
+  auto_sync
   theme_on; anim_init
   trap 'mouse_off; theme_off; tput cnorm 2>/dev/null; clear' EXIT
   trap 'exit 129' HUP
@@ -116,7 +118,11 @@ ui_main() {
       A) anim_next ;;
       X) run note_export ;;
       P) mouse_off; stats_menu ;;
+      [1-5]) open_menu $((KEY-1)) ;;
+      M|' ') open_menu 0 ;;
+      U) run upcoming ;;
       q) break ;;
     esac
   done
+  mouse_off; theme_off; clear; auto_sync
 }

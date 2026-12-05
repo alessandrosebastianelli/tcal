@@ -40,6 +40,26 @@ In the config file: `THEME=none` keeps your terminal colors; `ANIM=off` disables
 cat with yarn, UFO, starfield, black hole, comet, astronaut, penguin, fireworks, qubit, shuttle).
 Press `A` in the interface to switch to the next animation.
 
+### Menus
+The bar at the top has five menus: Calendar, Events, Notes, Tools, Settings. Open them with `1`-`5`,
+`Space`/`M`, or a click. Inside a window: arrows (or hjkl) move, Enter or click selects, Esc or `q` closes.
+Single-key shortcuts are shown on the right of each entry and still work from the main screen.
+
+### Utilities
+| Command | What it does |
+|---|---|
+| `tcal upcoming` (key U) | next 7 days, task deadlines (`due: YYYY-MM-DD`, overdue in red), countdowns |
+| `tcal report` | weekly report of events, decisions, actions and open questions in any export format |
+| `tcal timer start/stop/status/report` | time tracking, stored in `timelog.csv` |
+| `tcal pomodoro` | countdown with desktop notification |
+| `tcal countdown [add/delete]` | days left to deadlines |
+| `tcal duplicate` | copy an event to another date (the note link is not copied) |
+| `tcal backup` | encrypted archive in `~/tcal-backups` (without Git history) |
+| `tcal autosync` | sync when the interface opens and closes |
+| `tcal doctor` | check tools, microphone, reminders and Git |
+
+Restore a backup into an empty folder: `gpg -d FILE.tar.gz.gpg | tar -xzf - -C FOLDER`
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work
