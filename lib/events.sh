@@ -15,8 +15,16 @@ event_line() {
   printf '%s %s-%s \033[%sm[%s] %s\033[0m\n' "$E_date" "$E_start" "$E_end" "$(cat_color "$E_category")" "$E_category" "$E_title"
 }
 event_list() { local f n=0; while IFS= read -r f; do event_line "$f"; n=1; done < <(event_files "${1:-}"); [ $n = 1 ] || echo "No events."; }
+# Remember the event under the mouse, so that it opens without asking.
+clicked_event() { # DATE START TITLE
+  local f; CLICKED=""
+  while IFS= read -r f; do
+    load_event "$f"; [ "$E_start" = "$2" ] && [ "$E_title" = "$3" ] && { CLICKED="$f"; return 0; }
+  done < <(event_files "$1")
+}
 event_pick() {
   local d f; local a=()
+  if [ -n "${CLICKED:-}" ] && [ -f "$CLICKED" ]; then PICK="$CLICKED"; event_line "$PICK"; return 0; fi
   if [ -n "${IN_UI:-}" ]; then d="${CUR}"; else ask d "Date (YYYY-MM-DD, 'all' for every event)" "${1:-$(today)}"; fi
   [ "$d" = all ] && d=""
   while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "$d")

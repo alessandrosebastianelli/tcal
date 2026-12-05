@@ -54,6 +54,12 @@ click() {
     case "$before" in *\[*) before=${before##*\[}; if [ -n "$before" ]; then NEXT=${before:0:1}; else NEXT=${line:$x:1}; fi ;; esac
     return
   fi
+  # A click on an event line opens that day's events.
+  if [[ "$line" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})\ [0-9]{2}: ]]; then
+    CUR="${BASH_REMATCH[1]}"
+    [[ "$line" =~ ^[0-9-]+\ ([0-9:]+)-[0-9:]+\ \[[^]]*\]\ (.*)$ ]] && clicked_event "$CUR" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]%"${BASH_REMATCH[2]##*[![:space:]]}"}"
+    NEXT=e; return
+  fi
   case "$view" in
     month)
       [ $y -ge 5 ] && [ $y -le 10 ] && [ $x -le 28 ] || return
@@ -70,8 +76,6 @@ click() {
       [ $day -ge 1 ] && [ $day -le "$(month_len "$first")" ] && select_day "${first:0:7}-$(printf '%02d' $day)" ;;
     week|day) grid_click $x $y ;;
   esac
-  # A click on an event line opens that day's events.
-  if [[ "$line" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})\ [0-9]{2}: ]]; then CUR="${BASH_REMATCH[1]}"; NEXT=e; fi
 }
 # First click selects a day, a second click opens it.
 select_day() { if [ "$1" = "$CUR" ]; then view=day; else CUR="$1"; fi; }
@@ -122,7 +126,7 @@ ui_main() {
       '[') CUR=$(shift_month "$CUR" -1) ;; ']') CUR=$(shift_month "$CUR" 1) ;;
       t) CUR=$(today) ;;
       g) prompt "Go to date" && valid_date "$REPLY" && CUR="$REPLY" ;;
-      a) run event_form; PREFILL="" ;; e) run event_edit ;; x) run event_delete ;;
+      a) run event_form; PREFILL="" ;; e) run event_edit; CLICKED="" ;; x) run event_delete ;;
       n) run note_cmd ;; i) run note_cmd quick ;; r) run record ;;
       T) run task_list ;; D) run task_done ;;
       s) prompt "Search" && [ -n "$REPLY" ] && run search "$REPLY" ;;

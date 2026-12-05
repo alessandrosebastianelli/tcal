@@ -114,9 +114,21 @@ grid_click() { # X Y
   if [ $y -eq 5 ]; then if [ "$d" = "$CUR" ]; then view=day; else CUR="$d"; fi; return 0; fi
   r=$((y-7)); [ $r -ge 0 ] && [ $r -lt $(( (HI-LO)/STEP )) ] || return 0
   a=$((LO+r*STEP))
+  # Same lane layout as grid_column, to know which of two overlapping blocks was hit.
+  local first last l lanes=1 hit="" hl=() ht=() END=() w off
   while IFS='|' read -r s e c t; do
     [ -n "$s" ] || continue
-    if [ $(mins "$s") -lt $((a+STEP)) ] && [ $(mins "$e") -gt $a ]; then CUR="$d"; NEXT=e; return 0; fi
+    first=$(( ($(mins "$s")-LO)/STEP )); last=$(( ($(mins "$e")-LO+STEP-1)/STEP ))
+    [ $last -le $first ] && last=$((first+1))
+    l=0; while [ -n "${END[$l]:-}" ] && [ ${END[$l]} -gt $first ]; do l=$((l+1)); done
+    END[$l]=$last; [ $((l+1)) -gt $lanes ] && lanes=$((l+1))
+    [ $first -le $r ] && [ $last -gt $r ] && { hl[${#hl[@]}]=$l; ht[${#ht[@]}]="$s|$t"; }
   done < <(day_events "$d")
+  if [ ${#ht[@]} -gt 0 ]; then
+    off=$(( (x-8)%(COLW+1) )); w=$((off/(COLW/lanes))); [ $w -ge $lanes ] && w=$((lanes-1))
+    hit="${ht[0]}"
+    for ((l=0;l<${#ht[@]};l++)); do [ ${hl[$l]} = $w ] && hit="${ht[$l]}"; done
+    CUR="$d"; clicked_event "$d" "${hit%%|*}" "${hit#*|}"; NEXT=e; return 0
+  fi
   if [ "$d" = "$CUR" ]; then printf -v PREFILL '%02d:%02d:00' $((a/60)) $((a%60)); NEXT=a; else CUR="$d"; fi
 }
