@@ -132,7 +132,7 @@ export_ics() {
       t=$(field "$f" title | sed 's/\\/\\\\/g;s/;/\;/g;s/,/\\,/g')
       local d s e; d=$(field "$f" date); s=$(field "$f" start); e=$(field "$f" end)
       printf 'BEGIN:VEVENT\r\nUID:%s@tcal\r\nDTSTAMP:%s\r\nDTSTART:%sT%s\r\nDTEND:%sT%s\r\nSUMMARY:%s\r\nCATEGORIES:%s\r\nEND:VEVENT\r\n' \
-        "$(basename "$f" .md)" "$(date -u +%Y%m%dT%H%M%SZ)" "${d//-/}" "${s//:/}" "${d//-/}" "${e//:/}" "$t" "$(field "$f" category)"
+        "$(basename "$f" .md)" "$(date -u +%Y%m%dT%H%M%SZ)" "${d//-/}" "${s//:/}" "${d//-/}" "${e//:/}" "$t" "$(field "$f" category)" | awk -v l="$(field "$f" location | sed 's/[;,]/\\&/g')" '/^END:VEVENT/&&l!=""{printf "LOCATION:%s\r\n",l}{print}'
     done < <(event_files)
     printf 'END:VCALENDAR\r\n'; } > "$1"
   echo "Exported to $1"

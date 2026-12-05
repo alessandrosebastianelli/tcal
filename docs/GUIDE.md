@@ -82,8 +82,12 @@ The `.ics` file uses local times without a time zone.
     bash tests/run.sh      # uses a temporary folder only; also run by GitHub Actions
 
 ### Event form, repetition, moving blocks
-`a` opens a form (also `tcal new`). Move with Up/Down/Tab, change category and repeat with Left/Right,
-Enter saves, Esc cancels. Repeat: daily, weekly (week days such as `mon,wed`), biweekly, monthly,
+Each field has a micro menu: press Enter or Right, or click the field. Date and Until open a month
+calendar; Start lists half hours marked free or busy; End lists lengths and warns about overlaps;
+Category, Reminder, Location, People, Tags, Note template, Repeat and Week days offer lists, and
+"Type manually..." is always available. You can also type straight into a field. Select Save to finish.
+
+`a` opens the form (also `tcal new`). Move with Up/Down/Tab, Esc cancels. Repeat: daily, weekly (week days such as `mon,wed`), biweekly, monthly,
 always with an end date (at most 500 occurrences). Each occurrence is a separate file: edit or delete
 one to make an exception; deletion offers "this and following". Editing changes one occurrence only.
 
