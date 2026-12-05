@@ -135,11 +135,39 @@ Run it on the backup folder once you are sure you no longer need it, typing its 
     ls -d ~/Desktop/dev/tcal-data.backup-*
     rm -rI ~/Desktop/dev/tcal-data.backup-YYYYMMDD-HHMMSS
 
-### Git after a reset
-The new folder has no repository. Run `bash install.sh` and answer `y` to Git.
-To start with an empty history on GitHub too, delete the old `tcal-data` repository there (this erases
-the remote copy and its history), create a new private empty one, and enter its URL in the installer.
-If you keep the old remote, do not connect the new empty folder to it: clone it instead to get the data back.
+### Reset the remote (GitHub) too
+`tcal sync` always **merges** the remote with the local folder. A local reset alone does not delete
+anything on GitHub, and the next sync brings the old data back. To empty both, work inside the
+**data** repository (never the code repository):
+
+    cd ~/Desktop/dev/tcal-data
+    git remote -v                 # must show your tcal-data repository
+
+If you moved or deleted the folder, clone it first: `git clone URL ~/Desktop/dev/tcal-data`.
+Both options remove all events and notes and keep templates and categories.
+
+**Option A: delete the files, keep the history** (old data can be recovered)
+
+    git rm -r -q --ignore-unmatch events notes
+    tcal sync
+
+**Option B: delete the history too** (cannot be undone)
+
+    git rm -r -q --ignore-unmatch events notes
+    git checkout --orphan fresh
+    git add -A
+    git commit -m "Fresh start"
+    git branch -M main
+    git push --force -u origin main
+
+GitHub may keep unreferenced commits for a while. If they held sensitive data, delete the repository
+on GitHub, create a new private empty one and push to it.
+
+Notes:
+- Files never added to Git and recordings in `audio/` stay on your computer; remove them by hand.
+- On every other computer, move the old data folder aside and clone the repository again,
+  otherwise its next sync can restore the old files.
+- Messages such as `patch contents already upstream` during sync are harmless.
 
 ### Reset only the settings
     mv ~/.config/tcal/config ~/.config/tcal/config.old
