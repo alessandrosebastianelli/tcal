@@ -116,7 +116,36 @@ File: `~/.config/tcal/config`
 ## 11. Data layout
     events/YYYY/*.md    notes/*.md[.gpg]    templates/*.md    categories    audio/
 
-## 12. Troubleshooting
+## 12. Reset: delete the data and start from scratch
+tcal has no database server: everything is in the data folder (see `DATA` in `~/.config/tcal/config`).
+Close tcal first. The examples use `~/Desktop/dev/tcal-data`; **check your own path**.
+
+    grep '^DATA=' ~/.config/tcal/config
+
+### Safe reset (recommended): keep a backup
+    mv ~/Desktop/dev/tcal-data ~/Desktop/dev/tcal-data.backup-$(date +%Y%m%d-%H%M%S)
+    tcal month          # recreates an empty data folder with default categories and templates
+
+To restore, move the new folder aside and rename the backup to `tcal-data`.
+
+### Permanent deletion
+This cannot be undone and also removes recordings, which are not stored in Git.
+Run it on the backup folder once you are sure you no longer need it, typing its full name:
+
+    ls -d ~/Desktop/dev/tcal-data.backup-*
+    rm -rI ~/Desktop/dev/tcal-data.backup-YYYYMMDD-HHMMSS
+
+### Git after a reset
+The new folder has no repository. Run `bash install.sh` and answer `y` to Git.
+To start with an empty history on GitHub too, delete the old `tcal-data` repository there (this erases
+the remote copy and its history), create a new private empty one, and enter its URL in the installer.
+If you keep the old remote, do not connect the new empty folder to it: clone it instead to get the data back.
+
+### Reset only the settings
+    mv ~/.config/tcal/config ~/.config/tcal/config.old
+    bash install.sh     # asks for the data folder again
+
+## 13. Troubleshooting
 | Problem | Fix |
 |---|---|
 | `tcal: command not found` | add `~/.local/bin` to PATH, open a new terminal |
