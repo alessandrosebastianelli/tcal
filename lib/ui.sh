@@ -5,23 +5,23 @@ COMMANDS='ymwdhjkltgaexnirTDscSE[]'
 # After an action, a command key runs immediately; any other key goes back.
 pause() {
   local k rest
-  printf '\n\033[38;5;34m> Enter: back | or press the next command key \033[0m'
+  printf '\n\033[38;5;103m> Enter: back | or press the next command key \033[0m'
   IFS= read -r -s -n1 k || return 0
   if [ "$k" = $'\033' ]; then while read -r -s -n1 -t 1 rest; do :; done; return 0; fi
   [ -n "$k" ] && case "$COMMANDS" in *"$k"*) NEXT="$k" ;; esac
   return 0
 }
-run() { mouse_off; clear; tput cnorm 2>/dev/null; ( "$@" ); pause; }
+run() { mouse_off; clear; tput cnorm 2>/dev/null; printf '\033[1;38;5;111m tcal \033[0;38;5;103m| %s\033[0m\n\n' "$CUR"; ( "$@" ); pause; }
 prompt() { mouse_off; tput cnorm 2>/dev/null; read -r -p "$1: " REPLY; }
 footer() {
   local item
   for item in "$@"; do
-    printf '\033[38;5;46m[%s]\033[38;5;28m%s\033[0m  ' "${item%%:*}" "${item#*:}"
+    printf '\033[1;38;5;215m[%s]\033[0;38;5;146m%s\033[0m  ' "${item%%:*}" "${item#*:}"
   done
   echo
 }
 draw() {
-  printf '\033[1;38;5;46m> tcal :: %s view :: %s_\033[0m\n\n' "$view" "$CUR"
+  printf '\033[1;38;5;111m tcal \033[0;38;5;103m| %s view | %s\033[0m\n\n' "$view" "$CUR"
   "view_$view" "$CUR"
   echo
   footer y:ear m:onth w:eek d:ay t:oday g:oto
@@ -67,7 +67,7 @@ select_day() { if [ "$1" = "$CUR" ]; then view=day; else CUR="$1"; fi; }
 read_input() {
   local c seq="" b x y
   KEY=none
-  IFS= read -r -s -n1 c || { KEY=q; return; }
+  while ! IFS= read -r -s -n1 -t $TICK c; do animate; done
   [ "$c" = $'\033' ] || { KEY="${c:-d}"; return; }
   read -r -s -n1 -t 1 c || return; [ "$c" = '[' ] || return
   read -r -s -n1 -t 1 c || return
@@ -81,15 +81,17 @@ read_input() {
 }
 ui_main() {
   [ -t 0 ] || die "The interface needs a terminal. See: tcal help"
-  local g
   view=month; NEXT=""; IN_UI=1; CUR=$(today)
-  trap 'mouse_off; tput cnorm 2>/dev/null; clear' EXIT
+  theme_on; anim_init
+  trap 'mouse_off; theme_off; tput cnorm 2>/dev/null; clear' EXIT
+  trap 'exit 129' HUP
   trap 'exit 130' INT TERM
   while :; do
     if [ -n "$NEXT" ]; then KEY="$NEXT"; NEXT=""
     else
       SCREEN=$(draw); clear; tput civis 2>/dev/null; mouse_on
-      g=$'\033[0;38;5;40m'; printf '%s%s\033[0m' "$g" "${SCREEN//$'\033[0m'/$g}"
+      printf '%s' "$SCREEN"
+      ANIM_ROW=$(( $(printf '%s\n' "$SCREEN" | wc -l) + 2 ))
       read_input
     fi
     case "$KEY" in

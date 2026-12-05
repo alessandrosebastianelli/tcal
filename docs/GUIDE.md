@@ -29,6 +29,11 @@ Mouse: click a day to select it, click again to open it; click an event line (mo
 footer buttons; the wheel changes month. Hold Shift to select text with the mouse.
 After an action, press the next command key directly, or Enter to go back.
 
+### Appearance
+The interface sets a dark background while it runs and restores your colors on exit.
+In the config file: `THEME=none` keeps your terminal colors; `ANIM=off` disables the animation,
+`ANIM=1` to `10` fixes one (train, rocket, fish, cat, satellite, car, ball, snake, digital rain, snail).
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work

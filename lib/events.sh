@@ -1,5 +1,5 @@
 # Events: one Markdown file per event in events/YYYY/.
-cat_color() { awk -F'|' -v c="$1" '$1==c{print $2;f=1} END{if(!f)print "38;5;40"}' "$CATS"; }
+cat_color() { awk -F'|' -v c="$1" '$1==c{print $2;f=1} END{if(!f)print "38;5;252"}' "$CATS"; }
 cat_exists() { awk -F'|' -v c="$1" '$1==c{f=1} END{exit !f}' "$DATA/categories"; }
 # All event files, chronological (file names start with date and time).
 event_files() { local f; for f in "$DATA"/events/*/${1:-}*.md; do [ -f "$f" ] && echo "$f"; done; }
