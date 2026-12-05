@@ -22,6 +22,7 @@ Run `tcal`.
 | r | record |
 | T, D | list tasks, mark a task done |
 | s, c | search, categories |
+| O | choose the editor |
 | S, E | sync, export to `.ics` |
 | q | quit |
 
@@ -54,7 +55,13 @@ Dates are `YYYY-MM-DD`, times are 24h `HH:MM[:SS]`, weeks start on Monday.
 
 Templates: meeting, 1-on-1, project-review, working-group, conference-talk, paper-discussion,
 daily-journal, family-personal. A new note with the same title as an earlier one carries over
-its open actions and open questions. The editor is `$EDITOR`, otherwise vim or nano.
+its open actions and open questions. See "Choosing the editor" below.
+
+### Choosing the editor
+Run `tcal editor` (or press `O` in the interface) and pick one of the installed editors, or type a
+command. The choice is saved as `EDITOR_CMD` in the config file. Without it, tcal uses `$EDITOR`,
+then vim, then nano. Graphical editors must wait until the file is closed (`code --wait`).
+For encrypted notes prefer a terminal editor: graphical ones may keep copies of the plain text.
 
 ### Linking notes to events
 Press `e` (or run `tcal edit`), pick the event, then choose `2` for a text note or `3` to record.

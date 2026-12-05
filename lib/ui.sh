@@ -1,7 +1,7 @@
 # Full-screen interface with keyboard and mouse (xterm SGR mouse protocol).
 mouse_on() { printf '\033[?1000h\033[?1006h'; stty -echo 2>/dev/null; }
 mouse_off() { printf '\033[?1000l\033[?1006l'; stty echo 2>/dev/null; }
-COMMANDS='ymwdhjkltgaexnirTDscSE[]'
+COMMANDS='ymwdhjkltgaexnirTDscSEO[]'
 # After an action, a command key runs immediately; any other key goes back.
 pause() {
   local k rest
@@ -26,7 +26,7 @@ draw() {
   echo
   footer y:ear m:onth w:eek d:ay t:oday g:oto
   footer a:dd e:'dit/note' x:delete n:otes i:'quick note' r:ecord
-  footer T:asks D:one s:earch c:ategories S:ync E:xport q:uit
+  footer T:asks D:one s:earch c:ategories S:ync E:xport O:'editor' q:uit
   printf '\033[2mArrows/hjkl move, [ ] month. Mouse: click a day, event or button; wheel changes month.\033[0m'
 }
 # Translate a left click at column $1, row $2 into a selection or a command key.
@@ -105,7 +105,7 @@ ui_main() {
       n) run note_cmd ;; i) run note_cmd quick ;; r) run record ;;
       T) run task_list ;; D) run task_done ;;
       s) prompt "Search"; run search "$REPLY" ;;
-      c) run category_menu ;; S) run data_sync ;; E) run export_ics "$DATA/tcal.ics" ;;
+      c) run category_menu ;; O) run choose_editor; EDITOR_CMD=""; [ -f "$CONF" ] && . "$CONF" ;; S) run data_sync ;; E) run export_ics "$DATA/tcal.ics" ;;
       q) break ;;
     esac
   done

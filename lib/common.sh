@@ -22,7 +22,39 @@ confirm() { local a; read -r -p "$1 [y/N]: " a; [ "$a" = y ] || [ "$a" = Y ]; }
 slug() { local s; s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-'); s=${s#-}; s=${s%-}; echo "${s:-untitled}"; }
 # Read a front matter field: field FILE KEY
 field() { awk -v k="$2" 'NR==1&&$0=="---"{f=1;next} f&&$0=="---"{exit} f&&index($0,k":")==1{sub("^[^:]*: *","");print;exit}' "$1"; }
-edit_file() { local e="${EDITOR:-}"; [ -n "$e" ] || { if have vim; then e=vim; else e=nano; fi; }; $e "$1"; }
+edit_file() {
+  local e="${EDITOR_CMD:-${EDITOR:-}}"
+  [ -n "$e" ] || { if have vim; then e=vim; else e=nano; fi; }
+  have "${e%% *}" || { echo "Editor not found: $e (choose another with: tcal editor)"; return 1; }
+  $e "$1"
+}
+# Choose the editor and save it in the config file.
+choose_editor() {
+  local x e; local a=()
+  echo "Current editor: ${EDITOR_CMD:-${EDITOR:-automatic}}"
+  for x in vim nvim nano emacs micro gedit gnome-text-editor kate code; do
+    have "$x" || continue
+    case "$x" in
+      emacs) x="emacs -nw" ;;
+      gedit|code) x="$x --wait" ;;
+      gnome-text-editor) x="$x --standalone" ;;
+      kate) x="kate --block" ;;
+    esac
+    a[${#a[@]}]="$x"
+  done
+  a[${#a[@]}]="other (type a command)"; a[${#a[@]}]="automatic"
+  choose "${a[@]}" || return 0
+  e="$PICK"
+  case "$e" in
+    other*) ask e "Editor command (GUI editors need their wait option)"; [ -n "$e" ] || return 0
+            have "${e%% *}" || { echo "Command not found."; return 1; } ;;
+    automatic) e="" ;;
+  esac
+  mkdir -p "$(dirname "$CONF")"; touch "$CONF"
+  { grep -v '^EDITOR_CMD=' "$CONF"; [ -n "$e" ] && printf 'EDITOR_CMD=%q\n' "$e"; } > "$CONF.tmp"
+  mv "$CONF.tmp" "$CONF"; EDITOR_CMD="$e"
+  echo "Editor set to: ${e:-automatic}"
+}
 # Category colors are shown with softer 256-color tones. The data file is not modified.
 theme_categories() {
   CATS="$DATA/.state/categories"

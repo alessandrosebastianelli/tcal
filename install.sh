@@ -21,6 +21,7 @@ if [ ! -f "$CONF" ]; then
 fi
 . "$CONF"
 chmod +x "$SRC/tcal"; ln -sf "$SRC/tcal" "$HOME/.local/bin/tcal"
+yes_ "Choose the text editor now?" && "$SRC/tcal" editor
 "$SRC/tcal" help >/dev/null
 case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;

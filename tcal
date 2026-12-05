@@ -20,6 +20,7 @@ Usage: tcal [command]
   search TEXT                    search events and unencrypted notes
   free [DATE]                    free slots between 09:00 and 18:00
   categories                     manage categories
+  editor                         choose the text editor
   record                         record and transcribe a meeting or voice note
   process AUDIO...               transcribe existing audio (mic [system])
   export [FILE.ics]              export events to iCalendar
@@ -43,6 +44,7 @@ case "$cmd" in
   search) search "${*:-}" ;;
   free) free_slots "${1:-$(today)}" ;;
   categories) category_menu ;;
+  editor) choose_editor ;;
   record) record ;;
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_audio "$@" ;;
   export) export_ics "${1:-$DATA/tcal.ics}" ;;
