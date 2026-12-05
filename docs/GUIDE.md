@@ -60,6 +60,12 @@ Single-key shortcuts are shown on the right of each entry and still work from th
 
 Restore a backup into an empty folder: `gpg -d FILE.tar.gz.gpg | tar -xzf - -C FOLDER`
 
+### Day and week grid
+Events are drawn as colored blocks next to an hour column (08:00-19:00, extended when needed).
+Overlapping events sit side by side. Rows are 30 minutes if the terminal is tall enough, otherwise 60;
+force it with `SLOT=30` or `SLOT=60` in the config. Click a day header to select it, a block to edit
+it, or a free slot of the selected day to add an event at that time.
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work

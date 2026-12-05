@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views notes tasks crypto export stats extras menu remind voice sync ui; do
+for f in common theme anim date events views grid notes tasks crypto export stats extras menu remind voice sync ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 

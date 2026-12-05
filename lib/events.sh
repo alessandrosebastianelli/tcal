@@ -37,7 +37,7 @@ event_add() {
   [ -n "$title" ] || { echo "Cancelled."; return 1; }
   [ -n "$d" ] || ask d "Date" "${CUR:-$(today)}"
   valid_date "$d" || { echo "Invalid date."; return 1; }
-  [ -n "$s" ] || ask s "Start (HH:MM[:SS])" "09:00:00"
+  [ -n "$s" ] || ask s "Start (HH:MM[:SS])" "${PREFILL:-09:00:00}"
   s=$(norm_time "$s") || { echo "Invalid start time."; return 1; }
   [ -n "$e" ] || ask e "End (HH:MM[:SS])" "$(printf '%02d:%s' $(( (10#${s:0:2}+1)%24 )) "${s:3}")"
   e=$(norm_time "$e") || { echo "Invalid end time."; return 1; }

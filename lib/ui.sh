@@ -57,14 +57,7 @@ click() {
       printf -v first '%s-%02d-01' "${CUR:0:4}" $((mi+1)); off=$(weekday "$first")
       day=$(( day*7 + ((x-1)%31)/4 - off + 1 ))
       [ $day -ge 1 ] && [ $day -le "$(month_len "$first")" ] && select_day "${first:0:7}-$(printf '%02d' $day)" ;;
-    week)
-      week_width
-      if [ $WEEK_W -ge 10 ]; then
-        # Only lines of the column grid contain separators.
-        if [ $y -ge 5 ] && [[ "$line" == *[\|+]* ]]; then
-          day=$(( (x-1)/(WEEK_W+1) )); [ $day -le 6 ] && select_day "$(add_days "$CUR" $((day-$(weekday "$CUR"))))"
-        fi
-      elif [[ "$line" =~ ([0-9]{4}-[0-9]{2}-[0-9]{2}) ]]; then select_day "${BASH_REMATCH[1]}"; fi ;;
+    week|day) grid_click $x $y ;;
   esac
   # A click on an event line opens that day's events.
   if [[ "$line" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})\ [0-9]{2}: ]]; then CUR="${BASH_REMATCH[1]}"; NEXT=e; fi
@@ -110,7 +103,7 @@ ui_main() {
       '[') CUR=$(shift_month "$CUR" -1) ;; ']') CUR=$(shift_month "$CUR" 1) ;;
       t) CUR=$(today) ;;
       g) prompt "Go to date"; valid_date "$REPLY" && CUR="$REPLY" ;;
-      a) run event_add ;; e) run event_edit ;; x) run event_delete ;;
+      a) run event_add; PREFILL="" ;; e) run event_edit ;; x) run event_delete ;;
       n) run note_cmd ;; i) run note_cmd quick ;; r) run record ;;
       T) run task_list ;; D) run task_done ;;
       s) prompt "Search"; run search "$REPLY" ;;
