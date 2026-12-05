@@ -25,6 +25,10 @@ Run `tcal`.
 | S, E | sync, export to `.ics` |
 | q | quit |
 
+Mouse: click a day to select it, click again to open it; click an event line (month and day views) to edit it; click the
+footer buttons; the wheel changes month. Hold Shift to select text with the mouse.
+After an action, press the next command key directly, or Enter to go back.
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work

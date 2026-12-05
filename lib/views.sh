@@ -11,15 +11,15 @@ month_grid() {
   local first="${1:0:7}-01" len off i d col=0 line="" style m r title
   len=$(month_len "$first"); off=$(weekday "$first"); m=$((10#${1:5:2}-1))
   title="${MONTHS[$m]} ${1:0:4}"
-  printf '%-28s\n' "$title"
-  echo " Mo  Tu  We  Th  Fr  Sa  Su "
+  printf '\033[1;36m%-28s\033[0m\n' "$title"
+  printf ' \033[1;33mMo  Tu  We  Th  Fr\033[0m  \033[1;91mSa  Su\033[0m \n'
   for ((i=0;i<off;i++)); do line="$line    "; col=$((col+1)); done
   local now; now=$(today)
   for ((i=1;i<=len;i++)); do
     printf -v d '%s-%02d' "${1:0:7}" $i
-    style=0; r=" "
+    style=0; r=" "; [ $col -ge 5 ] && style=91
     case "$MARKS" in *" $d="*) style=${MARKS#*" $d="}; style="1;${style%% *}"; r="*" ;; esac
-    [ "$d" = "$now" ] && style="$style;4"
+    [ "$d" = "$now" ] && style="1;30;42"
     [ "$d" = "${2:-}" ] && style="$style;7"
     printf -v line '%s \033[%sm%2d\033[0m%s' "$line" "$style" $i "$r"
     col=$((col+1))
@@ -46,11 +46,11 @@ view_year() {
 }
 view_week() {
   local start i d; start=$(add_days "$1" "-$(weekday "$1")")
-  echo "Week of $start"; echo
+  printf '\033[1;36mWeek of %s\033[0m\n\n' "$start"
   for ((i=0;i<7;i++)); do
     d=$(add_days "$start" $i)
-    if [ "$d" = "$1" ]; then printf '\033[7m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; else printf '\033[1m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; fi
+    if [ "$d" = "$1" ]; then printf '\033[7m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; else printf '\033[1;33m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; fi
     event_list "$d" | sed 's/^[0-9-]\{10\}/ /;s/^No events\./  -/'
   done
 }
-view_day() { echo "${DAYS[$(weekday "$1")]} $1"; echo; event_list "$1"; echo; free_slots "$1"; }
+view_day() { printf '\033[1;36m%s %s\033[0m\n\n' "${DAYS[$(weekday "$1")]}" "$1"; event_list "$1"; printf '\n\033[32m'; free_slots "$1"; printf '\033[0m'; }

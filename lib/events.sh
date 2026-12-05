@@ -10,10 +10,11 @@ event_line() {
 event_list() { local f n=0; while IFS= read -r f; do event_line "$f"; n=1; done < <(event_files "${1:-}"); [ $n = 1 ] || echo "No events."; }
 event_pick() {
   local d f; local a=()
-  ask d "Date (YYYY-MM-DD, 'all' for every event)" "${1:-$(today)}"
+  if [ -n "${IN_UI:-}" ]; then d="${CUR}"; else ask d "Date (YYYY-MM-DD, 'all' for every event)" "${1:-$(today)}"; fi
   [ "$d" = all ] && d=""
   while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "$d")
   [ ${#a[@]} -gt 0 ] || { echo "No events."; return 1; }
+  if [ -n "${IN_UI:-}" ] && [ ${#a[@]} -eq 1 ]; then PICK="${a[0]}"; return 0; fi
   choose "${a[@]}"
 }
 # Warn about overlaps: conflicts DATE START END [IGNORE_FILE]
