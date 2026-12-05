@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views grid notes tasks crypto export stats extras menu remind voice sync ui; do
+for f in common theme anim date events views grid notes tasks crypto export stats extras slots menu remind voice sync ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 
@@ -27,6 +27,7 @@ Usage: tcal [command]
   timer start|stop|status|report time tracking
   pomodoro                       countdown timer with notification
   countdown [add|delete]         days left to deadlines
+  slots [DATE] [FORMAT]          free slots of the week: clipboard txt pdf png docx ics
   duplicate                      copy an event to another date
   backup | autosync | doctor     encrypted backup, auto-sync on/off, setup check
   editor                         choose the text editor
@@ -63,6 +64,7 @@ case "$cmd" in
   autosync) toggle_autosync ;;
   duplicate) event_duplicate ;;
   doctor) doctor ;;
+  slots) week_free "${1:-$(today)}" "${2:-}" ;;
   editor) choose_editor ;;
   record) record ;;
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_audio "$@" ;;

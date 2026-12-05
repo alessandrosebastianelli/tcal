@@ -36,5 +36,8 @@ See the [user guide](docs/GUIDE.md).
 ## Platform status
 Early version. Core features were tested on Linux. Recording, Ollama summaries and the whole of macOS and Windows (Git Bash) still need testing.
 
+## License
+MIT, see [LICENSE](LICENSE).
+
 ## Limitations
 No recurring or multi-day events, no time zones, no online calendar sync.

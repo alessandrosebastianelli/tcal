@@ -71,6 +71,16 @@ it, or a free slot of the selected day to add an event at that time.
 action. At a yes/no question `Esc` means no. Inside an editor use the editor's own quit command
 (vim: `:q`, nano: `Ctrl+X`); during recording press `q`.
 
+### Sharing your free slots
+Press `F` (Calendar menu) for the week of the selected day, or run `tcal slots 2026-12-07 clipboard`.
+Formats: clipboard, txt, pdf, png, docx, ics. Only availability is shared, never titles or categories.
+Past time is excluded. Config defaults: `WORK_START=09:00`, `WORK_END=18:00`, `LUNCH_START=13:00`
+(empty for no lunch break), `LUNCH_END=14:00`, `WORK_DAYS=5`, `MIN_SLOT=30`, `TZ_LABEL` (automatic).
+The `.ics` file uses local times without a time zone.
+
+### Tests
+    bash tests/run.sh      # uses a temporary folder only; also run by GitHub Actions
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work

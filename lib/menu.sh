@@ -3,7 +3,7 @@
 MENUS=(Calendar Events Notes Tools Settings)
 menu_items() {
   case $1 in
-    0) ITEMS=("Week view|w|key:w" "Day view|d|key:d" "Month view|m|key:m" "Year view|y|key:y" "Today|t|key:t" "Go to date...|g|key:g" "Upcoming and deadlines|U|upcoming") ;;
+    0) ITEMS=("Week view|w|key:w" "Day view|d|key:d" "Month view|m|key:m" "Year view|y|key:y" "Today|t|key:t" "Go to date...|g|key:g" "Upcoming and deadlines|U|upcoming" "Share free slots (week)|F|key:F") ;;
     1) ITEMS=("New event|a|key:a" "Edit / note / record|e|key:e" "Duplicate event||event_duplicate" "Delete event|x|key:x" "Free slots||free_slots_here" "Categories|c|key:c" "Export calendar (.ics)|E|key:E") ;;
     2) ITEMS=("Notes menu|n|key:n" "Quick note|i|key:i" "Record audio|r|key:r" "Tasks|T|key:T" "Mark task done|D|key:D" "Search|s|key:s" "Export notes|X|key:X" "Weekly report||weekly_report") ;;
     3) ITEMS=("Statistics|P|key:P" "Start timer||timer_start" "Timer status||timer_status" "Stop timer||timer_stop" "Time report||timer_report" "Pomodoro||pomodoro" "Countdowns||countdown_list" "Add countdown||countdown_add" "Delete countdown||countdown_delete") ;;

@@ -1,7 +1,7 @@
 # Full-screen interface with keyboard and mouse (xterm SGR mouse protocol).
 mouse_on() { printf '\033[?1000h\033[?1006h'; stty -echo 2>/dev/null; }
 mouse_off() { printf '\033[?1000l\033[?1006l'; stty echo 2>/dev/null; }
-COMMANDS='ymwdhjkltgaexnirTDscSEOAXPUM12345[]'
+COMMANDS='ymwdhjkltgaexnirTDscSEOAXPUFM12345[]'
 # After an action, a command key runs immediately; any other key goes back.
 pause() {
   local k rest
@@ -124,6 +124,7 @@ ui_main() {
       [1-5]) open_menu $((KEY-1)) ;;
       M|' ') open_menu 0 ;;
       U) run upcoming ;;
+      F) run week_free ;;
       q) break ;;
     esac
   done
