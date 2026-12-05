@@ -28,7 +28,7 @@ weekly_report() {
   local d start i f out tmp fmt n h body
   ask d "Any date of the week" "${CUR:-$(today)}"; valid_date "$d" || { echo "Invalid date."; return 1; }
   echo "Format:"; choose $FORMATS || return 0; fmt="$PICK"
-  start=$(add_days "$d" "-$(weekday "$d")"); tmp=$(mktemp -d) || return 1
+  start=$(add_days "$d" "-$(weekday "$d")"); tmp=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || return 1
   n="$tmp/weekly-report_$start.md"
   { printf '# Weekly report, week of %s\n\n## Events\n\n' "$start"
     for ((i=0;i<7;i++)); do
@@ -114,7 +114,7 @@ countdown_delete() {
 backup() {
   local dir="${BACKUP_DIR:-$HOME/tcal-backups}" out PASS="" tmp
   get_pass new || return 1
-  mkdir -p "$dir"; out="$dir/tcal-$(date +%Y%m%d-%H%M%S).tar.gz.gpg"; tmp=$(mktemp -d) || return 1
+  mkdir -p "$dir"; out="$dir/tcal-$(date +%Y%m%d-%H%M%S).tar.gz.gpg"; tmp=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || return 1
   if tar -C "$DATA" --exclude=./.git --exclude=./.state -czf "$tmp/b.tar.gz" . && enc_to "$tmp/b.tar.gz" "$out"; then
     echo "Backup: $out"; echo "Restore: gpg -d FILE | tar -xzf - -C EMPTY_FOLDER"
   else echo "Backup failed."; fi

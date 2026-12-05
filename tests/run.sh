@@ -27,6 +27,22 @@ t note quick "remember the milk" >/dev/null
 check "search" "remember the milk" "$(t search milk)"
 mkdir -p "$TCAL_DATA/notes"; printf -- '---\ntitle: Old\ncategory: work\n---\n- [ ] migrate me\n' > "$TCAL_DATA/notes/2099-01-01_old.md"
 check "migration and tasks" "2099-01-01/work/2099-01-01_old.md" "$(t tasks 2>&1)"
+. lib/date.sh; . lib/repeat.sh
+check "weekly repetition" "2099-03-04 2099-03-09" "$(occurrences 2099-03-02 weekly mon,wed 2099-03-09 | tr '\n' ' ')"
+check "monthly skips short months" "2099-03-31 2099-05-31" "$(occurrences 2099-01-31 monthly "" 2099-05-31 | tr '\n' ' ')"
+printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:abc\r\nSUMMARY:Invited\\, talk\r\nDTSTART:20990401T100000\r\nDTEND:20990401T110000\r\nBEGIN:VALARM\r\nSUMMARY:no\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' > "$T/in.ics"
+check "ics import" "Imported 1 events" "$(t import "$T/in.ics" work)"
+check "ics duplicate" "skipped 1" "$(t import "$T/in.ics" work)"
+check "imported event" "10:00:00-11:00:00" "$(t list 2099-04-01)"
+check "imported title" "Invited, talk" "$(t list 2099-04-01)"
+echo "- talk with @maria about #quantum" >> "$TCAL_DATA/notes/2099-01-01/work/2099-01-01_old.md"
+check "people" "@maria" "$(t people </dev/null)"
+check "tags" "#quantum" "$(t tags </dev/null)"
+printf '1\ny\n' | { printf '2099-04-01\n'; cat; } >/dev/null
+printf '2099-04-01\n1\ny\n' | t delete >/dev/null
+check "delete to trash" "No events" "$(t list 2099-04-01)"
+printf '1\n' | t restore >/dev/null
+check "restore" "Invited" "$(t list 2099-04-01)"
 echo "Temporary files: $T"
 [ $FAIL = 0 ] && echo "ALL TESTS PASSED"
 exit $FAIL

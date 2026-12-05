@@ -81,6 +81,30 @@ The `.ics` file uses local times without a time zone.
 ### Tests
     bash tests/run.sh      # uses a temporary folder only; also run by GitHub Actions
 
+### Event form, repetition, moving blocks
+`a` opens a form (also `tcal new`). Move with Up/Down/Tab, change category and repeat with Left/Right,
+Enter saves, Esc cancels. Repeat: daily, weekly (week days such as `mon,wed`), biweekly, monthly,
+always with an end date (at most 500 occurrences). Each occurrence is a separate file: edit or delete
+one to make an exception; deletion offers "this and following". Editing changes one occurrence only.
+
+In day and week views press `v` to select an event of the selected day (marked with `»`), then
+Shift+arrows to move it (30 minutes or one day) and `+` / `-` to change its length.
+
+### Trash
+Deleted events and notes stay in `.trash/` for 30 days (`TRASH_DAYS`), not synchronised.
+Restore with `tcal restore`.
+
+### Import, people, tags, update
+    tcal import invite.ics work     # duplicates (same UID) are skipped
+    tcal people                     # @name in notes
+    tcal tags                       # #tag in notes
+    tcal update                     # git pull of the code
+Imported recurring events get only their first occurrence; multi-day events are cut at midnight.
+
+![Event form](img/form.png)
+![Moving and resizing a block](img/moved.png)
+![Statistics](img/stats.png)
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work

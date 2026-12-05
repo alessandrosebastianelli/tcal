@@ -34,7 +34,7 @@ convert() {
 # export_one NOTE FORMAT
 export_one() {
   local tmp src="$1" name rel out n=1 PASS=""
-  tmp=$(mktemp -d) || return 1
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || return 1
   if [[ "$1" == *.gpg ]]; then
     echo "Encrypted note: the exported file will NOT be encrypted."
     confirm "Continue?" && get_pass || { rm -rf "$tmp"; return 1; }

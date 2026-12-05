@@ -44,7 +44,8 @@ grid_column() { # DAY_INDEX DATE ROWS
     l=0; while [ -n "${END[$l]:-}" ] && [ ${END[$l]} -gt $first ]; do l=$((l+1)); done
     END[$l]=$last; [ $((l+1)) -gt $lanes ] && lanes=$((l+1))
     color=$(cat_color "$c")
-    S[$n]=$first; E[$n]=$last; T[$n]="$t"; TM[$n]="${s:0:5}-${e:0:5}"; L[$n]=$l
+    S[$n]=$first; E[$n]=$last; [ -n "${SEL_KEY:-}" ] && [ "$2|$s|$t" = "$SEL_KEY" ] && t="» $t"
+    T[$n]="$t"; TM[$n]="${s:0:5}-${e:0:5}"; L[$n]=$l
     C[$n]="1;38;5;234;48;5;${color##*;}"; n=$((n+1))
   done < <(day_events "$2")
   for ((r=0;r<$3;r++)); do

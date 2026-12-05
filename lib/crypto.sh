@@ -14,10 +14,10 @@ decrypt_file() { local PASS=""; get_pass && gpg_run -o "${1%.gpg}" --decrypt "$1
 edit_encrypted() {
   local PASS="" dir tmp
   get_pass || return 1
-  dir=$(mktemp -d) || return 1; tmp="$dir/$(basename "${1%.gpg}")"
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || return 1; tmp="$dir/$(basename "${1%.gpg}")"
   if gpg_run -o "$tmp" --decrypt "$1"; then
     edit_file "$tmp"
-    if enc_to "$tmp" "$1.new"; then mv "$1.new" "$1"; else echo "Encryption failed, plaintext kept in $tmp"; return 1; fi
+    if enc_to "$tmp" "$1.new"; then mv "$1.new" "$1"; else mkdir -p "$DATA/.state/recovered"; cp "$tmp" "$DATA/.state/recovered/"; echo "Encryption failed, plain text copy kept in $DATA/.state/recovered"; return 1; fi
   else echo "Wrong password?"; fi
   rm -rf "$dir"
 }

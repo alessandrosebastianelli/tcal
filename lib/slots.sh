@@ -62,7 +62,7 @@ slots_export() { # DATE FORMAT
     clipboard) if slots_text "$1" | clipboard; then echo "Copied to the clipboard."; else echo "No clipboard tool: install wl-clipboard or xclip."; return 1; fi ;;
     txt) slots_text "$1" > "$base.txt" && echo "Saved: $base.txt" ;;
     ics) slots_ics "$1" "$base.ics" && echo "Saved: $base.ics" ;;
-    pdf|png|docx) tmp=$(mktemp -d) || return 1; slots_text "$1" > "$tmp/availability.md"
+    pdf|png|docx) tmp=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || return 1; slots_text "$1" > "$tmp/availability.md"
       if [ "$2" = png ]; then
         convert "$tmp/availability.md" odt "$tmp/a.odt" "$tmp" && "$(office)" --headless --convert-to png --outdir "$tmp" "$tmp/a.odt" >/dev/null 2>&1 && mv "$tmp/a.png" "$base.png"
       else convert "$tmp/availability.md" "$2" "$base.$2" "$tmp"; fi

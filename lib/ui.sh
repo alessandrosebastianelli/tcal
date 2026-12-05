@@ -35,7 +35,7 @@ draw() {
   echo
   stats_line
   footer M:enu a:dd e:dit i:'quick note' t:oday U:pcoming q:uit
-  printf '\033[2m1-5 or Space: menus | arrows move | click a day, event, menu or button\033[0m'
+  printf '\033[2m1-5/Space: menus | arrows move | v select event, Shift+arrows move, +/- resize\033[0m'
 }
 # Translate a left click at column $1, row $2 into a selection or a command key.
 click() {
@@ -78,11 +78,16 @@ select_day() { if [ "$1" = "$CUR" ]; then view=day; else CUR="$1"; fi; }
 read_input() {
   local c seq="" b x y
   KEY=none
-  while ! IFS= read -r -s -n1 -t $TICK c; do animate; done
+  while ! IFS= read -r -s -n1 -t $TICK c; do
+    [ -n "$RESIZED" ] && { RESIZED=""; return; }
+    animate
+  done
   [ "$c" = $'\033' ] || { KEY="${c:-d}"; return; }
   read -r -s -n1 -t 1 c || return; [ "$c" = '[' ] || return
   read -r -s -n1 -t 1 c || return
   case "$c" in
+    1) read -r -s -n3 -t 1 c
+       case "$c" in ';2A') KEY=SUP ;; ';2B') KEY=SDOWN ;; ';2C') KEY=SRIGHT ;; ';2D') KEY=SLEFT ;; esac ;;
     A) KEY=k ;; B) KEY=j ;; C) KEY=l ;; D) KEY=h ;;
     '<') while read -r -s -n1 -t 1 c; do case "$c" in M|m) break ;; *) seq="$seq$c" ;; esac; done
          [ "$c" = M ] || return
@@ -95,14 +100,17 @@ ui_main() {
   view=week; NEXT=""; IN_UI=1; CUR=$(today)
   auto_sync
   theme_on; anim_init
-  trap 'mouse_off; theme_off; tput cnorm 2>/dev/null; clear' EXIT
+  RESIZED=""; SEL=""; SEL_KEY=""
+  trap 'RESIZED=1' WINCH
+  trap 'mouse_off; theme_off; tput cnorm 2>/dev/null; clear; cleanup' EXIT
   trap 'exit 129' HUP
   trap 'exit 130' INT TERM
   while :; do
     if [ -n "$NEXT" ]; then KEY="$NEXT"; NEXT=""
     else
-      SCREEN=$(draw); clear; tput civis 2>/dev/null; mouse_on
-      printf '%s' "$SCREEN"
+      SEL_KEY=""; [ -n "$SEL" ] && [ -f "$SEL" ] && { load_event "$SEL"; SEL_KEY="$E_date|$E_start|$E_title"; }
+      SCREEN=$(draw); tput civis 2>/dev/null; mouse_on
+      printf '\033[H%s\033[K\033[J' "${SCREEN//$'\n'/$'\033[K\n'}"
       ANIM_ROW=$(( $(printf '%s\n' "$SCREEN" | wc -l) + 2 ))
       read_input
     fi
@@ -113,7 +121,7 @@ ui_main() {
       '[') CUR=$(shift_month "$CUR" -1) ;; ']') CUR=$(shift_month "$CUR" 1) ;;
       t) CUR=$(today) ;;
       g) prompt "Go to date" && valid_date "$REPLY" && CUR="$REPLY" ;;
-      a) run event_add; PREFILL="" ;; e) run event_edit ;; x) run event_delete ;;
+      a) run event_form; PREFILL="" ;; e) run event_edit ;; x) run event_delete ;;
       n) run note_cmd ;; i) run note_cmd quick ;; r) run record ;;
       T) run task_list ;; D) run task_done ;;
       s) prompt "Search" && [ -n "$REPLY" ] && run search "$REPLY" ;;
@@ -125,6 +133,10 @@ ui_main() {
       M|' ') open_menu 0 ;;
       U) run upcoming ;;
       F) run week_free ;;
+      v) select_next ;;
+      SUP) shift_event 0 -30 0 ;; SDOWN) shift_event 0 30 0 ;;
+      SLEFT) shift_event -1 0 0 ;; SRIGHT) shift_event 1 0 0 ;;
+      +) shift_event 0 0 30 ;; -) shift_event 0 0 -30 ;;
       q) break ;;
     esac
   done

@@ -3,9 +3,16 @@ cat_color() { awk -F'|' -v c="$1" '$1==c{print $2;f=1} END{if(!f)print "38;5;252
 cat_exists() { awk -F'|' -v c="$1" '$1==c{f=1} END{exit !f}' "$DATA/categories"; }
 # All event files, chronological (file names start with date and time).
 event_files() { local f; for f in "$DATA"/events/*/${1:-}*.md; do [ -f "$f" ] && echo "$f"; done; }
+# Read the front matter once, without starting external programs.
+load_event() {
+  local l n=0; E_title=""; E_date=""; E_start=""; E_end=""; E_category=""
+  while IFS= read -r l && [ $n -lt 2 ]; do
+    case "$l" in ---) n=$((n+1)) ;; title:*) E_title=${l#title: } ;; date:*) E_date=${l#date: } ;; start:*) E_start=${l#start: } ;; end:*) E_end=${l#end: } ;; category:*) E_category=${l#category: } ;; esac
+  done < "$1"
+}
 event_line() {
-  local c; c=$(field "$1" category)
-  printf '%s %s-%s \033[%sm[%s] %s\033[0m\n' "$(field "$1" date)" "$(field "$1" start)" "$(field "$1" end)" "$(cat_color "$c")" "$c" "$(field "$1" title)"
+  load_event "$1"
+  printf '%s %s-%s \033[%sm[%s] %s\033[0m\n' "$E_date" "$E_start" "$E_end" "$(cat_color "$E_category")" "$E_category" "$E_title"
 }
 event_list() { local f n=0; while IFS= read -r f; do event_line "$f"; n=1; done < <(event_files "${1:-}"); [ $n = 1 ] || echo "No events."; }
 event_pick() {
@@ -58,11 +65,11 @@ set_field() { # FILE KEY VALUE
 event_edit() {
   event_pick "${CUR:-}" || return 0
   local f="$PICK" c
-  cat "$f"
-  echo "1) edit in editor  2) create/open linked note  3) record audio for this event"
+  echo "1) edit form  2) create/open linked note  3) record audio  4) edit file in editor"
   ask c "Choice" 1
   if [ "$c" = 2 ]; then event_note "$f"; return; fi
   if [ "$c" = 3 ]; then event_record "$f"; return; fi
+  if [ "$c" != 4 ]; then event_form "$f"; return; fi
   edit_file "$f"
   local d s e t new
   d=$(field "$f" date); s=$(norm_time "$(field "$f" start)"); e=$(norm_time "$(field "$f" end)"); t=$(field "$f" title)
@@ -71,7 +78,18 @@ event_edit() {
   conflicts "$d" "$s" "$e" "$f"
   case "${f##*/}" in "${d}_${s//:/}_"*) ;; *) new=$(event_path "$d" "$s" "$t"); mv "$f" "$new" ;; esac
 }
-event_delete() { event_pick "${CUR:-}" || return 0; confirm "Delete $(field "$PICK" title)? (linked note is kept)" && rm "$PICK"; }
+event_delete() {
+  event_pick "${CUR:-}" || return 0
+  local f="$PICK" x
+  if [ -n "$(field "$f" series)" ]; then
+    ask x "Recurring event. Delete: 1) only this one  2) this and following" 1
+    if [ "$x" = 2 ]; then
+      confirm "Move all of them to the trash?" || return 0
+      series_from "$f" | while IFS= read -r x; do trash_put "$x"; done; echo "Moved to the trash."; return 0
+    fi
+  fi
+  confirm "Move $(field "$f" title) to the trash? (linked note is kept)" && trash_put "$f" && echo "Moved to the trash."
+}
 category_menu() {
   local a n c new f
   paste -d'|' "$DATA/categories" "$CATS" | awk -F'|' '{printf "\033[%sm%s\033[0m (color %s)\n",$4,$1,$2}'

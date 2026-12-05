@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views grid notes tasks crypto export stats extras slots menu remind voice sync ui; do
+for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat form import menu remind voice sync ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 
@@ -28,6 +28,11 @@ Usage: tcal [command]
   pomodoro                       countdown timer with notification
   countdown [add|delete]         days left to deadlines
   slots [DATE] [FORMAT]          free slots of the week: clipboard txt pdf png docx ics
+  new                            event form (with repetition)
+  restore                        restore from the trash
+  import FILE.ics [CATEGORY]     import events
+  people [NAME] | tags [TAG]     @people and #tags in notes
+  update | version
   duplicate                      copy an event to another date
   backup | autosync | doctor     encrypted backup, auto-sync on/off, setup check
   editor                         choose the text editor
@@ -39,6 +44,14 @@ Usage: tcal [command]
 H
 }
 
+# All temporary files (possibly plain text) live in one private folder removed on exit.
+umask 077
+SESSION_TMP=$(mktemp -d "${TMPDIR:-/tmp}/tcal.XXXXXX") || exit 1
+export TMPDIR="$SESSION_TMP"
+cleanup() { rm -rf -- "$SESSION_TMP"; }
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 143' TERM
 init_data
 cmd="${1:-ui}"; [ $# -gt 0 ] && shift
 case "$cmd" in
@@ -64,6 +77,13 @@ case "$cmd" in
   autosync) toggle_autosync ;;
   duplicate) event_duplicate ;;
   doctor) doctor ;;
+  new) IN_UI=1; event_form; echo ;;
+  restore) trash_restore ;;
+  import) import_ics "${1:-}" "${2:-}" ;;
+  people) people_menu "${1:-}" ;;
+  tags) tags_menu "${1:-}" ;;
+  update) self_update ;;
+  version) cat "$TCAL_HOME/VERSION" ;;
   slots) week_free "${1:-$(today)}" "${2:-}" ;;
   editor) choose_editor ;;
   record) record ;;

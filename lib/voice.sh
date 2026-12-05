@@ -37,7 +37,7 @@ process_audio() {
   ask title "Title of this recording" "${REC_TITLE:-Recording}"
   ask LANG_A "Spoken language (it | en | auto)" auto
   if confirm "Private (encrypt note and audio)?"; then get_pass new || return 1; secret=1; fi
-  tmp=$(mktemp -d) || return 1
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || return 1
   echo "Transcribing, this can take a while..."
   for f in "$@"; do
     if [ $i = 0 ]; then who=Me; else who=Others; fi
