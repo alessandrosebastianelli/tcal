@@ -3,9 +3,9 @@ get_pass() { # sets PASS; "new" asks twice
   local p2
   [ -n "${PASS:-}" ] && return 0
   have gpg || { echo "gpg is not installed."; return 1; }
-  read -r -s -p "Password: " PASS; echo
+  read_line "Password: " silent || return 1; PASS="$LINE"
   [ -n "$PASS" ] || return 1
-  if [ "${1:-}" = new ]; then read -r -s -p "Repeat password: " p2; echo; [ "$PASS" = "$p2" ] || { PASS=""; echo "Passwords differ."; return 1; }; fi
+  if [ "${1:-}" = new ]; then read_line "Repeat password: " silent || { PASS=""; return 1; }; p2="$LINE"; [ "$PASS" = "$p2" ] || { PASS=""; echo "Passwords differ."; return 1; }; fi
 }
 gpg_run() { gpg --batch --quiet --yes --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 "$@" 3<<<"$PASS"; }
 enc_to() { gpg_run --symmetric --cipher-algo AES256 -o "$2" "$1"; }

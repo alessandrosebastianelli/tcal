@@ -11,8 +11,16 @@ pause() {
   [ -n "$k" ] && case "$COMMANDS" in *"$k"*) NEXT="$k" ;; esac
   return 0
 }
-run() { mouse_off; clear; tput cnorm 2>/dev/null; printf '\033[1;38;5;111m tcal \033[0;38;5;103m| %s\033[0m\n\n' "$CUR"; ( "$@" ); pause; }
-prompt() { mouse_off; tput cnorm 2>/dev/null; read -r -p "$1: " REPLY; }
+run() {
+  mouse_off; clear; tput cnorm 2>/dev/null
+  printf '\033[1;38;5;111m tcal \033[0;38;5;103m| %s | Esc: back\033[0m\n\n' "$CUR"
+  trap ':' INT # Ctrl+C stops only the running action
+  ( trap 'exit 99' INT; IN_ACTION=1; "$@" )
+  local rc=$?
+  trap 'exit 130' INT
+  [ $rc -eq 99 ] || pause
+}
+prompt() { mouse_off; tput cnorm 2>/dev/null; REPLY=""; read_line "$1 (Esc: back): " || return 1; REPLY="$LINE"; }
 footer() {
   local item
   for item in "$@"; do
@@ -102,11 +110,11 @@ ui_main() {
       k) CUR=$(add_days "$CUR" -7) ;; j) CUR=$(add_days "$CUR" 7) ;;
       '[') CUR=$(shift_month "$CUR" -1) ;; ']') CUR=$(shift_month "$CUR" 1) ;;
       t) CUR=$(today) ;;
-      g) prompt "Go to date"; valid_date "$REPLY" && CUR="$REPLY" ;;
+      g) prompt "Go to date" && valid_date "$REPLY" && CUR="$REPLY" ;;
       a) run event_add; PREFILL="" ;; e) run event_edit ;; x) run event_delete ;;
       n) run note_cmd ;; i) run note_cmd quick ;; r) run record ;;
       T) run task_list ;; D) run task_done ;;
-      s) prompt "Search"; run search "$REPLY" ;;
+      s) prompt "Search" && [ -n "$REPLY" ] && run search "$REPLY" ;;
       c) run category_menu ;; O) run choose_editor; EDITOR_CMD=""; [ -f "$CONF" ] && . "$CONF" ;; S) run data_sync ;; E) run export_ics "$DATA/tcal.ics" ;;
       A) anim_next ;;
       X) run note_export ;;

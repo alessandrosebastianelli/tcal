@@ -66,6 +66,11 @@ Overlapping events sit side by side. Rows are 30 minutes if the terminal is tall
 force it with `SLOT=30` or `SLOT=60` in the config. Click a day header to select it, a block to edit
 it, or a free slot of the selected day to add an event at that time.
 
+### Going back
+`Esc` leaves any menu, question or list and returns to the main screen; `Ctrl+C` stops a running
+action. At a yes/no question `Esc` means no. Inside an editor use the editor's own quit command
+(vim: `:q`, nano: `Ctrl+X`); during recording press `q`.
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work

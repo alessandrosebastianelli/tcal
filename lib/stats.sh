@@ -71,8 +71,8 @@ stats_menu() {
   while :; do
     out=$("stats_${STAT_PAGES[$p]}")
     clear; printf '\033[1;38;5;111m tcal \033[38;5;103m| statistics %d/%d\033[0m\n%s\n\n' $((p+1)) $n "$out"
-    printf '\033[38;5;103m[n]ext  [p]revious  [1-%d] page  [q] back\033[0m' $n
+    printf '\033[38;5;103m[n]ext  [p]revious  [1-%d] page  [q/Esc] back\033[0m' $n
     IFS= read -r -s -n1 k || return
-    case "$k" in n|l|'') p=$(((p+1)%n)) ;; p|h) p=$(((p+n-1)%n)) ;; [1-5]) p=$((k-1)) ;; q) return ;; esac
+    case "$k" in n|l|'') p=$(((p+1)%n)) ;; p|h) p=$(((p+n-1)%n)) ;; [1-5]) p=$((k-1)) ;; q|$'\033') return ;; esac
   done
 }

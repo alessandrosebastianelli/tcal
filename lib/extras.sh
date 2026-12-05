@@ -82,7 +82,7 @@ pomodoro() {
   echo "Press q to cancel."
   while [ $s -gt 0 ]; do
     printf '\r\033[1;38;5;215m  %02d:%02d \033[0m' $((s/60)) $((s%60))
-    k=""; read -r -s -n1 -t 1 k; [ "$k" = q ] && { echo; echo "Cancelled."; return 0; }
+    k=""; read -r -s -n1 -t 1 k; { [ "$k" = q ] || [ "$k" = $'\033' ]; } && { echo; echo "Cancelled."; return 0; }
     s=$((end-$(date +%s)))
   done
   echo; notify "tcal: pomodoro finished" "$m minutes done. Take a break."
