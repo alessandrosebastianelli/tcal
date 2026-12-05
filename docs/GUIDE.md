@@ -8,7 +8,8 @@ whisper.cpp and its model, the Ollama model, Git for the data folder, and remind
 It is safe to run again. Open a new terminal afterwards.
 
 ## 2. Interface
-Run `tcal`.
+Run `tcal`. It opens on the week view, shown in columns (rows on very narrow terminals).
+A summary line shows events, today's events, notes and open tasks.
 
 | Key | Action |
 |---|---|
@@ -23,6 +24,8 @@ Run `tcal`.
 | T, D | list tasks, mark a task done |
 | s, c | search, categories |
 | O | choose the editor |
+| P | statistics pages (n / p / 1-5, q to go back) |
+| X, A | export notes, next animation |
 | S, E | sync, export to `.ics` |
 | q | quit |
 

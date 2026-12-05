@@ -1,7 +1,7 @@
 # Full-screen interface with keyboard and mouse (xterm SGR mouse protocol).
 mouse_on() { printf '\033[?1000h\033[?1006h'; stty -echo 2>/dev/null; }
 mouse_off() { printf '\033[?1000l\033[?1006l'; stty echo 2>/dev/null; }
-COMMANDS='ymwdhjkltgaexnirTDscSEOAX[]'
+COMMANDS='ymwdhjkltgaexnirTDscSEOAXP[]'
 # After an action, a command key runs immediately; any other key goes back.
 pause() {
   local k rest
@@ -24,9 +24,10 @@ draw() {
   printf '\033[1;38;5;111m tcal \033[0;38;5;103m| %s view | %s\033[0m\n\n' "$view" "$CUR"
   "view_$view" "$CUR"
   echo
+  stats_line
   footer y:ear m:onth w:eek d:ay t:oday g:oto
   footer a:dd e:'dit/note' x:delete n:otes i:'quick note' r:ecord
-  footer T:asks D:one s:earch c:ategories S:ync E:'ics' X:'export notes' O:'editor' A:nimation q:uit
+  footer T:asks D:one s:earch c:ategories S:ync E:'ics' X:'export notes' P:'stats' O:'editor' A:nimation q:uit
   printf '\033[2mArrows/hjkl move, [ ] month. Mouse: click a day, event or button; wheel changes month.\033[0m'
 }
 # Translate a left click at column $1, row $2 into a selection or a command key.
@@ -56,7 +57,13 @@ click() {
       day=$(( day*7 + ((x-1)%31)/4 - off + 1 ))
       [ $day -ge 1 ] && [ $day -le "$(month_len "$first")" ] && select_day "${first:0:7}-$(printf '%02d' $day)" ;;
     week)
-      if [[ "$line" =~ ([0-9]{4}-[0-9]{2}-[0-9]{2}) ]]; then select_day "${BASH_REMATCH[1]}"; fi ;;
+      week_width
+      if [ $WEEK_W -ge 10 ]; then
+        # Only lines of the column grid contain separators.
+        if [ $y -ge 5 ] && [[ "$line" == *[\|+]* ]]; then
+          day=$(( (x-1)/(WEEK_W+1) )); [ $day -le 6 ] && select_day "$(add_days "$CUR" $((day-$(weekday "$CUR"))))"
+        fi
+      elif [[ "$line" =~ ([0-9]{4}-[0-9]{2}-[0-9]{2}) ]]; then select_day "${BASH_REMATCH[1]}"; fi ;;
   esac
   # A click on an event line opens that day's events.
   if [[ "$line" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})\ [0-9]{2}: ]]; then CUR="${BASH_REMATCH[1]}"; NEXT=e; fi
@@ -81,7 +88,7 @@ read_input() {
 }
 ui_main() {
   [ -t 0 ] || die "The interface needs a terminal. See: tcal help"
-  view=month; NEXT=""; IN_UI=1; CUR=$(today)
+  view=week; NEXT=""; IN_UI=1; CUR=$(today)
   theme_on; anim_init
   trap 'mouse_off; theme_off; tput cnorm 2>/dev/null; clear' EXIT
   trap 'exit 129' HUP
@@ -108,6 +115,7 @@ ui_main() {
       c) run category_menu ;; O) run choose_editor; EDITOR_CMD=""; [ -f "$CONF" ] && . "$CONF" ;; S) run data_sync ;; E) run export_ics "$DATA/tcal.ics" ;;
       A) anim_next ;;
       X) run note_export ;;
+      P) mouse_off; stats_menu ;;
       q) break ;;
     esac
   done

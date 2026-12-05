@@ -44,13 +44,48 @@ view_year() {
   done
   legend
 }
-view_week() {
+week_rows() {
   local start i d; start=$(add_days "$1" "-$(weekday "$1")")
-  printf '\033[1;38;5;111mWeek of %s\033[0m\n\n' "$start"
   for ((i=0;i<7;i++)); do
     d=$(add_days "$start" $i)
     if [ "$d" = "$1" ]; then printf '\033[7m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; else printf '\033[38;5;80m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; fi
     event_list "$d" | sed 's/^[0-9-]\{10\}/ /;s/^No events\./  -/'
   done
+}
+# Column width of the week view (global so that mouse clicks can use it).
+week_width() { local c; c=$(tput cols 2>/dev/null || echo 100); WEEK_W=$(( (c-6)/7 )); [ $WEEK_W -gt 24 ] && WEEK_W=24; return 0; }
+# cell COLOR TEXT: fixed width, clipped.
+cell() { local s="${2:0:$WEEK_W}" p; printf -v p '%*s' $((WEEK_W-${#s})) ''; printf '\033[%sm%s\033[0m%s' "$1" "$s" "$p"; }
+view_week() {
+  local start i d f r max=6 now style c t
+  start=$(add_days "$1" "-$(weekday "$1")")
+  printf '\033[%smWeek of %s\033[0m\n\n' "$C_TITLE" "$start"
+  week_width
+  if [ $WEEK_W -lt 10 ]; then week_rows "$1"; return; fi
+  now=$(today)
+  local TXT=() COL=() N=()
+  # Each column is stored in TXT/COL at index row*7+day.
+  for ((i=0;i<7;i++)); do
+    d=$(add_days "$start" $i); r=0
+    style="$C_HEAD"; [ $i -ge 5 ] && style="$C_WEEKEND"; [ "$d" = "$now" ] && style="$C_TODAY"; [ "$d" = "$1" ] && style="$style;7"
+    TXT[$i]="${DAYS[$i]:0:3} ${d:8:2}/${d:5:2}"; COL[$i]="$style"
+    while IFS= read -r f; do
+      c=$(cat_color "$(field "$f" category)"); t=$(field "$f" title)
+      r=$((r+1)); TXT[$((r*7+i))]="$(field "$f" start | cut -c1-5)-$(field "$f" end | cut -c1-5)"; COL[$((r*7+i))]="1;$c"
+      r=$((r+1)); TXT[$((r*7+i))]="${t:0:$WEEK_W}"; COL[$((r*7+i))]="$c"
+      if [ ${#t} -gt $WEEK_W ]; then r=$((r+1)); TXT[$((r*7+i))]="${t:$WEEK_W:$WEEK_W}"; COL[$((r*7+i))]="$c"; fi
+      r=$((r+1))
+    done < <(event_files "$d")
+    [ $r -gt $max ] && max=$r
+  done
+  for ((r=0;r<=max;r++)); do
+    for ((i=0;i<7;i++)); do
+      cell "${COL[$((r*7+i))]:-0}" "${TXT[$((r*7+i))]:-}"
+      [ $i -lt 6 ] && printf '\033[38;5;60m|\033[0m'
+    done
+    echo
+    if [ $r = 0 ]; then for ((i=0;i<7;i++)); do t=$(printf '%*s' $WEEK_W ''); printf '\033[38;5;60m%s%s\033[0m' "${t// /-}" "$([ $i -lt 6 ] && echo +)"; done; echo; fi
+  done
+  echo; legend
 }
 view_day() { printf '\033[1;38;5;111m%s %s\033[0m\n\n' "${DAYS[$(weekday "$1")]}" "$1"; event_list "$1"; printf '\n\033[38;5;80m'; free_slots "$1"; printf '\033[0m'; }
