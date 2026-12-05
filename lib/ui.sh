@@ -40,6 +40,8 @@ draw() {
 # Translate a left click at column $1, row $2 into a selection or a command key.
 click() {
   local x=$1 y=$2 total rows line before off day per mi first
+  # A click on the animation switches to the next one.
+  if [ "${ANIM_ID:-0}" -gt 0 ] && [ $y -ge ${ANIM_ROW:-9999} ] && [ $y -lt $((${ANIM_ROW:-9999}+3)) ]; then anim_next; return; fi
   total=$(printf '%s\n' "$SCREEN" | wc -l); rows=$(tput lines 2>/dev/null || echo 999)
   [ $total -gt $rows ] && y=$((y+total-rows))
   line=$(printf '%s\n' "$SCREEN" | sed -n "${y}p" | sed $'s/\033\\[[0-9;]*m//g')

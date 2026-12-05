@@ -38,7 +38,7 @@ The interface sets a dark background while it runs and restores your colors on e
 In the config file: `THEME=none` keeps your terminal colors; `ANIM=off` disables the animation,
 `ANIM=1` to `20` fixes one (train, rocket, fish, cat, satellite, car, ball, snake, digital rain, snail,
 cat with yarn, UFO, starfield, black hole, comet, astronaut, penguin, fireworks, qubit, shuttle).
-Press `A` in the interface to switch to the next animation.
+Press `A` in the interface, or click the animation, to switch to the next one.
 
 ### Menus
 The bar at the top has five menus: Calendar, Events, Notes, Tools, Settings. Open them with `1`-`5`,
