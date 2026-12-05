@@ -1,8 +1,9 @@
 # Small ASCII animations shown under the main screen. One is picked at each start.
-# Set ANIM=off to disable, or ANIM=1..10 to always use the same one.
+# Set ANIM=off to disable, or ANIM=1..20 to always use the same one.
 ANIM="${ANIM:-random}"
+ANIM_COUNT=20
 anim_init() {
-  case "$ANIM" in off) ANIM_ID=0 ;; [1-9]|10) ANIM_ID=$ANIM ;; *) ANIM_ID=$((RANDOM%10+1)) ;; esac
+  case "$ANIM" in off) ANIM_ID=0 ;; [1-9]|1[0-9]|20) ANIM_ID=$ANIM ;; *) ANIM_ID=$((RANDOM%ANIM_COUNT+1)) ;; esac
   FRAME=0
   if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then TICK=0.2; else TICK=1; fi
 }
@@ -43,8 +44,47 @@ anim_frame() {
          put 0 $((i==3 ? 46 : 28)) "$a" $w; done ;;
     10) x=$(( n/3 % (w+12) - 10 )) # snail
         put 0 103 '' $w; put $x 180 "    __@/'" $w; put $x 180 ' __(___)__' $w ;;
+    11) if [ $((n/4%2)) = 0 ]; then a='( o.o )'; else a='( -.- )'; fi # cat playing with a ball of yarn
+        i=$((w/2)); c=$((n%12)); [ $c -gt 6 ] && c=$((12-c))
+        put $i 223 ' /\_/\' $w; put $i 223 "$a" $w
+        printf -v b '%*s' $((c+1)) ''; local t='~'; put $i 223 " > ^ <${b// /$t}@" $w ;;
+    12) if [ $p = 0 ]; then a='<=o=o=o=>'; else a='<o=o=o=o>'; fi # UFO with tractor beam
+        put $x 80 '    _.---._' $w; put $x 114 "  $a" $w
+        if [ $((n/6%2)) = 0 ]; then put $x 229 '    / : : \' $w; else put 0 103 '' $w; fi ;;
+    13) for i in 1 2 3; do a="" # starfield with a ringed planet
+          for ((c=0;c<w;c++)); do case $(((c+n/i+i*17)*(i*31+7)%97)) in 0) a="$a*" ;; 1) a="$a." ;; 2) a="$a+" ;; *) a="$a " ;; esac; done
+          case $i in 1) b=' .-. ' ;; 2) b='-(O)-' ;; 3) b=" '-' " ;; esac
+          c=$((w*2/3)); put 0 $((i==2 ? 189 : 103)) "${a:0:$c}$b${a:$((c+5))}" $w
+        done ;;
+    14) i=$((w/2-8)); c=$((n%4)) # black hole swallowing matter
+        case $c in 0) a='.-~~~-.' ;; 1) a='.~~~-~.' ;; 2) a='.~-~~~.' ;; *) a='.~~-~~.' ;; esac
+        x=$((n%(i>1 ? i : 1))); printf -v b '%*s' $x ''
+        put $i 141 "    $a" $w
+        printf -v b '%-*s' $i "$b* ."; b=${b:0:$i}
+        put 0 215 "$b===(  @@@  )===" $w
+        put $i 141 "    '-~~~-'" $w ;;
+    15) put $((x-6)) 103 '      . . .' $w; put $x 229 '- - ====@@' $w; put $((x-3)) 103 '    . .' $w ;; # comet
+    16) i=$((n/3%4)); [ $i = 3 ] && i=1 # floating astronaut
+        a='  _O_'; b=' /[_]\~~~~o'; c='  / \'
+        if [ $i = 0 ]; then put $x 255 "$a" $w; put $x 255 "$b" $w; put $x 255 "$c" $w
+        elif [ $i = 1 ]; then put $x 255 " $a" $w; put $x 255 " $b" $w; put $x 255 " $c" $w
+        else put $x 255 "  $a" $w; put $x 255 "  $b" $w; put $x 255 "  $c" $w; fi ;;
+    17) if [ $p = 0 ]; then a=' /   \'; else a='  | |'; fi # penguin
+        put $x 255 '  (o>' $w; put $x 255 ' //\' $w; put $x 215 "$a" $w ;;
+    18) c=$((n%12)); i=$((w/3 + (n/12*29)%(w/3+1))) # fireworks
+        if [ $c -lt 4 ]; then
+          if [ $c = 0 ]; then put 0 103 '' $w; put 0 103 '' $w; put $i 229 '  |' $w
+          else put 0 103 '' $w; put $i 229 '  |' $w; put 0 103 '' $w; fi
+        elif [ $c -lt 8 ]; then put $i 211 ' \|/' $w; put $i 215 ' -*-' $w; put $i 211 ' /|\' $w
+        else put $((i-2)) 141 " .  '  ." $w; put $((i-2)) 80 "'       '" $w; put $((i-2)) 141 " '  .  '" $w; fi ;;
+    19) i=$((w/2-6)); case $((n/2%4)) in 0) a='-'; b='o        ' ;; 1) a='\'; b='   o     ' ;; 2) a='|'; b='      o  ' ;; *) a='/'; b='        o' ;; esac # qubit
+        put $i 80 "   $b" $w; put $i 141 "|psi> ( $a )" $w; put $i 103 "   a|0>+b|1>" $w ;;
+    20) put $x 215 '   /\' $w; put $x 255 '  |==|>' $w # little shuttle above clouds
+        a='  .--.     (    )   '; b="$a$a$a$a$a$a$a$a$a$a"; put 0 103 "${b:$((n%19)):$w}" $w ;;
   esac
 }
+# Switch to the next animation.
+anim_next() { ANIM_ID=$((ANIM_ID%ANIM_COUNT+1)); FRAME=0; }
 # Draw the next frame at screen row ANIM_ROW, if there is room.
 animate() {
   [ "$ANIM_ID" -gt 0 ] || return 0

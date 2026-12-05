@@ -33,7 +33,9 @@ After an action, press the next command key directly, or Enter to go back.
 ### Appearance
 The interface sets a dark background while it runs and restores your colors on exit.
 In the config file: `THEME=none` keeps your terminal colors; `ANIM=off` disables the animation,
-`ANIM=1` to `10` fixes one (train, rocket, fish, cat, satellite, car, ball, snake, digital rain, snail).
+`ANIM=1` to `20` fixes one (train, rocket, fish, cat, satellite, car, ball, snake, digital rain, snail,
+cat with yarn, UFO, starfield, black hole, comet, astronaut, penguin, fireworks, qubit, shuttle).
+Press `A` in the interface to switch to the next animation.
 
 ## 3. Commands
     tcal month 2026-12-01
