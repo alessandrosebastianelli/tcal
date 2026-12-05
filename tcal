@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# tcal - terminal calendar, agenda and note taking tool (bash 3.2+).
+set -u
+SRC="${BASH_SOURCE[0]}"
+while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
+TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
+for f in common date events views notes tasks crypto remind voice sync ui; do
+  . "$TCAL_HOME/lib/$f.sh"
+done
+
+usage() { cat <<'H'
+Usage: tcal [command]
+  (none)                         full-screen interface
+  year|month|week|day [DATE]     print a view
+  add [TITLE DATE START END CAT] add an event (asks for missing values)
+  list [DATE]                    list events (all, or one day)
+  show|edit|delete               pick an event
+  note [new|quick TEXT|open|encrypt|decrypt]
+  tasks [done]                   open actions; "done" marks one complete
+  search TEXT                    search events and unencrypted notes
+  free [DATE]                    free slots between 09:00 and 18:00
+  categories                     manage categories
+  record                         record and transcribe a meeting or voice note
+  process AUDIO...               transcribe existing audio (mic [system])
+  export [FILE.ics]              export events to iCalendar
+  sync                           commit, pull and push the data repository
+  remind-check | agenda          used by the scheduler
+H
+}
+
+init_data
+cmd="${1:-ui}"; [ $# -gt 0 ] && shift
+case "$cmd" in
+  ui) ui_main ;;
+  year|month|week|day) d="${1:-$(today)}"; valid_date "$d" || die "Invalid date: $d"; "view_$cmd" "$d" ;;
+  add) event_add "$@" ;;
+  list) event_list "${1:-}" ;;
+  show) event_pick && cat "$PICK" ;;
+  edit) event_edit ;;
+  delete) event_delete ;;
+  note) note_cmd "$@" ;;
+  tasks) if [ "${1:-}" = done ]; then task_done; else task_list; fi ;;
+  search) search "${*:-}" ;;
+  free) free_slots "${1:-$(today)}" ;;
+  categories) category_menu ;;
+  record) record ;;
+  process) [ $# -ge 1 ] || die "Give at least one audio file"; process_audio "$@" ;;
+  export) export_ics "${1:-$DATA/tcal.ics}" ;;
+  sync) data_sync ;;
+  remind-check) remind_check ;;
+  agenda) morning_agenda ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac

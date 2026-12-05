@@ -1,0 +1,39 @@
+# tcal
+
+A terminal calendar, agenda and note-taking tool written in bash. Your data stays in plain files on your machine.
+
+## Features
+- Year, month, week and day views, with colored, editable categories
+- Events with reminders, conflict warnings, free slots and `.ics` export
+- Notes and minutes from editable Markdown templates, with follow-up of open items
+- Task list built from the actions in your notes
+- Optional password encryption of notes (GnuPG, AES256)
+- Meeting recording, local transcription and English translation (whisper.cpp), summary (Ollama)
+- Synchronisation through your own private Git repository
+
+## Quick start
+    git clone https://github.com/alessandrosebastianelli/tcal.git
+    cd tcal
+    bash install.sh
+    tcal
+
+Keep the cloned folder: `~/.local/bin/tcal` is a link to it.
+
+See the [user guide](docs/GUIDE.md).
+
+## Requirements
+| Need | Tool |
+|---|---|
+| Core | bash 3.2+, awk, sed, grep |
+| Encryption | gpg |
+| Recording | ffmpeg |
+| Transcription | whisper.cpp and a model |
+| Summaries (optional) | Ollama |
+| Sync (optional) | git |
+| Notifications and scheduling | notify-send and cron (Linux), osascript and launchd (macOS), PowerShell and Task Scheduler (Windows) |
+
+## Platform status
+Early version. Core features were tested on Linux. Recording, Ollama summaries and the whole of macOS and Windows (Git Bash) still need testing.
+
+## Limitations
+No recurring or multi-day events, no time zones, no online calendar sync.
