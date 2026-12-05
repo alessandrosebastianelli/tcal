@@ -37,6 +37,9 @@ have gpg || { yes_ "Install gpg (encryption)?" && pkg gnupg; }
 have ffmpeg || { yes_ "Install ffmpeg (recording)?" && pkg ffmpeg; }
 [ "$OS" = Linux ] && ! have notify-send && yes_ "Install notify-send?" && pkg libnotify-bin
 
+have pandoc || { yes_ "Install pandoc (export to docx, odt, html, pptx)?" && pkg pandoc; }
+have soffice || have libreoffice || { yes_ "Install LibreOffice (export to pdf and odp, large download)?" && { if have brew; then brew install --cask libreoffice; else pkg libreoffice; fi; }; }
+
 if yes_ "Set up speech-to-text (whisper.cpp)?"; then
   if ! have whisper-cli && ! have brew && { ! have git || ! have cmake || ! have c++; } && yes_ "Install build tools (git, cmake, compiler)?"; then
     if have apt-get; then pkg git cmake build-essential

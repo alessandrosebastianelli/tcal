@@ -70,6 +70,19 @@ Press `e` (or run `tcal edit`), pick the event, then choose `2` for a text note 
 A recording is appended to the existing note; if either one is encrypted it stays in a separate,
 unlinked note. `tcal record` creates a note that is not linked to any event.
 
+### Exporting notes
+    tcal note export                    # choose format and note (key X in the interface)
+    tcal note export pdf 2026-12-05     # every note of that day
+
+| Format | Needs |
+|---|---|
+| md, txt | nothing |
+| docx, odt, html, pptx | pandoc |
+| pdf, odp | pandoc and LibreOffice |
+
+Files go to `~/tcal-exports/DATE/CATEGORY/` (set `EXPORT_DIR` in the config), outside the data
+repository. Exports of encrypted notes are plain text.
+
 ## 5. Tasks
 Write actions in a note as:
 
@@ -123,7 +136,12 @@ File: `~/.config/tcal/config`
     #SYSTEM_DEVICE=""
 
 ## 11. Data layout
-    events/YYYY/*.md    notes/*.md[.gpg]    templates/*.md    categories    audio/
+    events/YYYY/*.md
+    notes/YYYY-MM-DD/CATEGORY/*.md[.gpg]     (quick notes in .../quick/)
+    templates/*.md    categories    audio/
+
+Older notes stored directly in `notes/` are moved automatically, and event links are updated.
+Renaming a category does not move existing note folders.
 
 ## 12. Reset: delete the data and start from scratch
 tcal has no database server: everything is in the data folder (see `DATA` in `~/.config/tcal/config`).

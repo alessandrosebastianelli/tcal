@@ -7,6 +7,7 @@ A terminal calendar, agenda and note-taking tool written in bash. Your data stay
 - Events with reminders, conflict warnings, free slots and `.ics` export
 - Notes and minutes from editable Markdown templates, with follow-up of open items
 - Task list built from the actions in your notes
+- Note export to PDF, Word, OpenDocument, PowerPoint, HTML and text
 - Optional password encryption of notes (GnuPG, AES256)
 - Meeting recording, local transcription and English translation (whisper.cpp), summary (Ollama)
 - Synchronisation through your own private Git repository

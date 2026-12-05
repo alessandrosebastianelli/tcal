@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views notes tasks crypto remind voice sync ui; do
+for f in common theme anim date events views notes tasks crypto export remind voice sync ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 
@@ -15,7 +15,8 @@ Usage: tcal [command]
   add [TITLE DATE START END CAT] add an event (asks for missing values)
   list [DATE]                    list events (all, or one day)
   show|edit|delete               pick an event
-  note [new|quick TEXT|open|encrypt|decrypt]
+  note [new|quick TEXT|open|encrypt|decrypt|template]
+  note export [FORMAT] [DATE]    pdf docx odt txt md html pptx odp
   tasks [done]                   open actions; "done" marks one complete
   search TEXT                    search events and unencrypted notes
   free [DATE]                    free slots between 09:00 and 18:00
