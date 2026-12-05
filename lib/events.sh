@@ -1,5 +1,5 @@
 # Events: one Markdown file per event in events/YYYY/.
-cat_color() { awk -F'|' -v c="$1" '$1==c{print $2;f=1} END{if(!f)print 37}' "$DATA/categories"; }
+cat_color() { awk -F'|' -v c="$1" '$1==c{print $2;f=1} END{if(!f)print "38;5;40"}' "$CATS"; }
 cat_exists() { awk -F'|' -v c="$1" '$1==c{f=1} END{exit !f}' "$DATA/categories"; }
 # All event files, chronological (file names start with date and time).
 event_files() { local f; for f in "$DATA"/events/*/${1:-}*.md; do [ -f "$f" ] && echo "$f"; done; }
@@ -74,7 +74,7 @@ event_edit() {
 event_delete() { event_pick "${CUR:-}" || return 0; confirm "Delete $(field "$PICK" title)? (linked note is kept)" && rm "$PICK"; }
 category_menu() {
   local a n c new f
-  awk -F'|' '{printf "\033[%sm%s\033[0m (color %s)\n",$2,$1,$2}' "$DATA/categories"
+  paste -d'|' "$DATA/categories" "$CATS" | awk -F'|' '{printf "\033[%sm%s\033[0m (color %s)\n",$4,$1,$2}'
   ask a "a)dd  r)ename  c)olor  d)elete  (empty to exit)"
   [ -n "$a" ] || return 0
   ask n "Category name"; n=$(slug "$n")
@@ -90,7 +90,7 @@ category_menu() {
        grep -v "^$n|" "$DATA/categories" > "$DATA/categories.tmp" ;;
     *) return 0 ;;
   esac
-  mv "$DATA/categories.tmp" "$DATA/categories"
+  mv "$DATA/categories.tmp" "$DATA/categories"; theme_categories
   if [ "$a" = r ] || { [ "$a" = d ] && [ -n "$new" ]; }; then
     while IFS= read -r f; do [ "$(field "$f" category)" = "$n" ] && set_field "$f" category "$new"; done < <(event_files)
   fi

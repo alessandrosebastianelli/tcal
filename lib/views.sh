@@ -4,22 +4,22 @@ load_marks() {
   local f; local a=()
   while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "${1:-}")
   MARKS=" "; [ ${#a[@]} -gt 0 ] || return 0
-  MARKS=" $(awk -F': *' 'FNR==NR{split($0,c,"|");col[c[1]]=c[2];next} FNR==1{d=""} /^date:/{d=$2} /^category:/&&d!=""{if(!(d in s)){s[d]=1;printf "%s=%s ",d,($2 in col?col[$2]:37)} d=""}' "$DATA/categories" "${a[@]}")"
+  MARKS=" $(awk -F': *' 'FNR==NR{split($0,c,"|");col[c[1]]=c[2];next} FNR==1{d=""} /^date:/{d=$2} /^category:/&&d!=""{if(!(d in s)){s[d]=1;printf "%s=%s ",d,($2 in col?col[$2]:"38;5;40")} d=""}' "$CATS" "${a[@]}")"
 }
 # month_grid DATE SELECTED -> lines of fixed visible width (28)
 month_grid() {
   local first="${1:0:7}-01" len off i d col=0 line="" style m r title
   len=$(month_len "$first"); off=$(weekday "$first"); m=$((10#${1:5:2}-1))
   title="${MONTHS[$m]} ${1:0:4}"
-  printf '\033[1;36m%-28s\033[0m\n' "$title"
-  printf ' \033[1;33mMo  Tu  We  Th  Fr\033[0m  \033[1;91mSa  Su\033[0m \n'
+  printf '\033[1;38;5;46m%-28s\033[0m\n' "$title"
+  printf ' \033[38;5;34mMo  Tu  We  Th  Fr\033[0m  \033[38;5;28mSa  Su\033[0m \n'
   for ((i=0;i<off;i++)); do line="$line    "; col=$((col+1)); done
   local now; now=$(today)
   for ((i=1;i<=len;i++)); do
     printf -v d '%s-%02d' "${1:0:7}" $i
-    style=0; r=" "; [ $col -ge 5 ] && style=91
+    style=0; r=" "; [ $col -ge 5 ] && style="38;5;28"
     case "$MARKS" in *" $d="*) style=${MARKS#*" $d="}; style="1;${style%% *}"; r="*" ;; esac
-    [ "$d" = "$now" ] && style="1;30;42"
+    [ "$d" = "$now" ] && style="1;4;38;5;156"
     [ "$d" = "${2:-}" ] && style="$style;7"
     printf -v line '%s \033[%sm%2d\033[0m%s' "$line" "$style" $i "$r"
     col=$((col+1))
@@ -27,7 +27,7 @@ month_grid() {
   done
   if [ $col -gt 0 ]; then for ((;col<7;col++)); do line="$line    "; done; echo "$line"; fi
 }
-legend() { awk -F'|' '{printf "\033[%sm%s\033[0m  ",$2,$1} END{print ""}' "$DATA/categories"; }
+legend() { awk -F'|' '{printf "\033[%sm%s\033[0m  ",$2,$1} END{print ""}' "$CATS"; }
 view_month() { load_marks "${1:0:7}"; month_grid "$1" "$1"; echo; legend; echo; echo "Events on $1:"; event_list "$1"; }
 view_year() {
   load_marks "${1:0:4}"
@@ -46,11 +46,11 @@ view_year() {
 }
 view_week() {
   local start i d; start=$(add_days "$1" "-$(weekday "$1")")
-  printf '\033[1;36mWeek of %s\033[0m\n\n' "$start"
+  printf '\033[1;38;5;46mWeek of %s\033[0m\n\n' "$start"
   for ((i=0;i<7;i++)); do
     d=$(add_days "$start" $i)
-    if [ "$d" = "$1" ]; then printf '\033[7m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; else printf '\033[1;33m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; fi
+    if [ "$d" = "$1" ]; then printf '\033[7m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; else printf '\033[38;5;34m%s %s\033[0m\n' "${DAYS[$i]}" "$d"; fi
     event_list "$d" | sed 's/^[0-9-]\{10\}/ /;s/^No events\./  -/'
   done
 }
-view_day() { printf '\033[1;36m%s %s\033[0m\n\n' "${DAYS[$(weekday "$1")]}" "$1"; event_list "$1"; printf '\n\033[32m'; free_slots "$1"; printf '\033[0m'; }
+view_day() { printf '\033[1;38;5;46m%s %s\033[0m\n\n' "${DAYS[$(weekday "$1")]}" "$1"; event_list "$1"; printf '\n\033[38;5;34m'; free_slots "$1"; printf '\033[0m'; }

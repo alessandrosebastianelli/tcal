@@ -5,7 +5,7 @@ COMMANDS='ymwdhjkltgaexnirTDscSE[]'
 # After an action, a command key runs immediately; any other key goes back.
 pause() {
   local k rest
-  printf '\n\033[1;30;46m Enter: back  |  or press the next command key \033[0m'
+  printf '\n\033[38;5;34m> Enter: back | or press the next command key \033[0m'
   IFS= read -r -s -n1 k || return 0
   if [ "$k" = $'\033' ]; then while read -r -s -n1 -t 1 rest; do :; done; return 0; fi
   [ -n "$k" ] && case "$COMMANDS" in *"$k"*) NEXT="$k" ;; esac
@@ -16,12 +16,12 @@ prompt() { mouse_off; tput cnorm 2>/dev/null; read -r -p "$1: " REPLY; }
 footer() {
   local item
   for item in "$@"; do
-    printf '\033[1;30;46m[%s]\033[0m\033[36m%s\033[0m  ' "${item%%:*}" "${item#*:}"
+    printf '\033[38;5;46m[%s]\033[38;5;28m%s\033[0m  ' "${item%%:*}" "${item#*:}"
   done
   echo
 }
 draw() {
-  printf '\033[1;37;44m  tcal  |  %s view  |  %s  \033[0m\n\n' "$view" "$CUR"
+  printf '\033[1;38;5;46m> tcal :: %s view :: %s_\033[0m\n\n' "$view" "$CUR"
   "view_$view" "$CUR"
   echo
   footer y:ear m:onth w:eek d:ay t:oday g:oto
@@ -81,6 +81,7 @@ read_input() {
 }
 ui_main() {
   [ -t 0 ] || die "The interface needs a terminal. See: tcal help"
+  local g
   view=month; NEXT=""; IN_UI=1; CUR=$(today)
   trap 'mouse_off; tput cnorm 2>/dev/null; clear' EXIT
   trap 'exit 130' INT TERM
@@ -88,7 +89,7 @@ ui_main() {
     if [ -n "$NEXT" ]; then KEY="$NEXT"; NEXT=""
     else
       SCREEN=$(draw); clear; tput civis 2>/dev/null; mouse_on
-      printf '%s' "$SCREEN"
+      g=$'\033[0;38;5;40m'; printf '%s%s\033[0m' "$g" "${SCREEN//$'\033[0m'/$g}"
       read_input
     fi
     case "$KEY" in
