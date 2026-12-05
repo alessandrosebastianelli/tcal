@@ -105,6 +105,13 @@ Imported recurring events get only their first occurrence; multi-day events are 
 ![Moving and resizing a block](img/moved.png)
 ![Statistics](img/stats.png)
 
+### Git history
+`sync` creates one descriptive commit per changed file, for example `note(work): add 2026-12-05_sync`
+or `event(family): delete ...` (a move shows as delete plus add). `tcal autocommit` also commits
+locally after each action; pushing still needs `sync`. `tcal history` shows recent changes and the
+versions of a note or event, and restores one. Everything stays on `main`.
+Plain text committed before encrypting a note remains in the history.
+
 ## 3. Commands
     tcal month 2026-12-01
     tcal add "Team sync" 2026-12-07 10:00 11:00 work

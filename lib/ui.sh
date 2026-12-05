@@ -18,6 +18,7 @@ run() {
   ( trap 'exit 99' INT; IN_ACTION=1; "$@" )
   local rc=$?
   trap 'exit 130' INT
+  auto_commit
   [ $rc -eq 99 ] || pause
 }
 prompt() { mouse_off; tput cnorm 2>/dev/null; REPLY=""; read_line "$1 (Esc: back): " || return 1; REPLY="$LINE"; }
@@ -140,5 +141,5 @@ ui_main() {
       q) break ;;
     esac
   done
-  mouse_off; theme_off; clear; auto_sync
+  mouse_off; theme_off; clear; auto_commit; auto_sync
 }

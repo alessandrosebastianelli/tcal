@@ -43,6 +43,13 @@ printf '2099-04-01\n1\ny\n' | t delete >/dev/null
 check "delete to trash" "No events" "$(t list 2099-04-01)"
 printf '1\n' | t restore >/dev/null
 check "restore" "Invited" "$(t list 2099-04-01)"
+git -C "$TCAL_DATA" init -q; git -C "$TCAL_DATA" config user.email t@example.com; git -C "$TCAL_DATA" config user.name test
+t sync >/dev/null
+t autocommit >/dev/null
+echo | t add "Versioned" 2099-05-05 10:00 11:00 family >/dev/null
+check "descriptive commit" "event(family): add 2099-05-05_100000_versioned" "$(git -C "$TCAL_DATA" log -1 --format=%s)"
+check "clean tree" "[]" "[$(git -C "$TCAL_DATA" status --porcelain)]"
+check "history" "event(family)" "$(printf '1\n' | t history)"
 echo "Temporary files: $T"
 [ $FAIL = 0 ] && echo "ALL TESTS PASSED"
 exit $FAIL

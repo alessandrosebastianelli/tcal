@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat form import menu remind voice sync ui; do
+for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat form import history menu remind voice sync ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 
@@ -33,6 +33,7 @@ Usage: tcal [command]
   import FILE.ics [CATEGORY]     import events
   people [NAME] | tags [TAG]     @people and #tags in notes
   update | version
+  history | autocommit           file versions, automatic local commits
   duplicate                      copy an event to another date
   backup | autosync | doctor     encrypted backup, auto-sync on/off, setup check
   editor                         choose the text editor
@@ -84,6 +85,8 @@ case "$cmd" in
   tags) tags_menu "${1:-}" ;;
   update) self_update ;;
   version) cat "$TCAL_HOME/VERSION" ;;
+  history) history_menu ;;
+  autocommit) toggle_autocommit ;;
   slots) week_free "${1:-$(today)}" "${2:-}" ;;
   editor) choose_editor ;;
   record) record ;;
@@ -95,3 +98,6 @@ case "$cmd" in
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;
 esac
+rc=$?
+case "$cmd" in ui|remind-check|agenda|sync|help|-h|--help) ;; *) auto_commit ;; esac
+exit $rc
