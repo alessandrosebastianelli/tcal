@@ -61,11 +61,11 @@ grid_column() { # DAY_INDEX DATE ROWS
         line="$line$FIT"
       else
         case $((r-S[found])) in 0) fit $w " ${T[$found]}" ;; 1) fit $w " ${TM[$found]}" ;; 2) fit $w " ${T[$found]:$((w-1))}" ;; *) fit $w "" ;; esac
-        # Border: a dark bar on the left of every row and a dark line under the last row,
+        # Border: a dark one-column bar (a plain space, so the width never changes) on the left of every row and a dark line under the last row,
         # so that blocks that touch each other stay distinguishable.
-        FIT="▎${FIT:1}"; k="${C[$found]}"; [ $((r+1)) -eq ${E[$found]} ] && k="$k;4"
-        if [ $lanes -gt 1 ] && [ $l -lt $((lanes-1)) ]; then line="$line"$'\033['"${k}m${FIT:0:$((w-1))}"$'\033[0m '
-        else line="$line"$'\033['"${k}m$FIT"$'\033[0m'; fi
+        FIT="${FIT:1}"; k="${C[$found]}"; [ $((r+1)) -eq ${E[$found]} ] && k="$k;4"
+        if [ $lanes -gt 1 ] && [ $l -lt $((lanes-1)) ]; then line="$line"$'\033[0;48;5;16m \033['"${k}m${FIT:0:$((w-2))}"$'\033[0m '
+        else line="$line"$'\033[0;48;5;16m \033['"${k}m$FIT"$'\033[0m'; fi
       fi
     done
     CELLS[$((r*${#GD[@]}+i))]="$line"
