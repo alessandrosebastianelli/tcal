@@ -224,7 +224,7 @@ gcal_status() {
 gcal_setup() {
   local id name be cats c d map="" n=0
   cats=$(cut -d'|' -f1 "$DATA/categories")
-  while IFS=$'\037' read -r id name be; do
+  while IFS=$'\037' read -r id name be <&3; do
     d=$(gcal_describe "$id"); case "$d" in 0\ events*) continue ;; esac
     n=$((n+1))
     if pick_used "Calendar $name ${id:0:8}: $d. Category? (empty = skip)" "" "$cats"; then
@@ -232,7 +232,7 @@ gcal_setup() {
       cat_exists "$PICKED" || { echo "$PICKED|36" >> "$DATA/categories"; theme_categories; }
       map="${map:+$map;}$id=$PICKED"
     fi
-  done < <(gcal_find)
+  done 3< <(gcal_find) # the menus read the keyboard, so the list comes on another descriptor
   [ $n -gt 0 ] || { echo "No calendars found. Open GNOME Calendar and check that the accounts are synchronised."; return 1; }
   set_conf GCAL_MAP "$map"; rm -f "$DATA/.state/gcal.stamp"
   echo "Selected: ${map:-none}"; gcal_sync force
