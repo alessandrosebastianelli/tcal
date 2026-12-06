@@ -73,6 +73,7 @@ set_field() { # FILE KEY VALUE
 event_edit() {
   event_pick "${CUR:-}" || return 0
   local f="$PICK" c
+  [ -n "$(field "$f" src)" ] && echo "NOTE: imported from a GNOME calendar; changes are overwritten at the next import."
   echo "1) edit form  2) create/open linked note  3) record audio  4) edit file in editor"
   ask c "Choice" 1
   if [ "$c" = 2 ]; then event_note "$f"; return; fi
@@ -89,6 +90,7 @@ event_edit() {
 event_delete() {
   event_pick "${CUR:-}" || return 0
   local f="$PICK" x
+  [ -n "$(field "$f" src)" ] && echo "NOTE: imported from a GNOME calendar; it comes back at the next import (delete it there)."
   if [ -n "$(field "$f" series)" ]; then
     ask x "Recurring event. Delete: 1) only this one  2) this and following" 1
     if [ "$x" = 2 ]; then
@@ -137,6 +139,7 @@ export_ics() {
   local f t
   { printf 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//tcal//EN\r\n'
     while IFS= read -r f; do
+      [ -n "$(field "$f" src)" ] && continue # imported from another calendar
       t=$(field "$f" title | sed 's/\\/\\\\/g;s/;/\;/g;s/,/\\,/g')
       local d s e; d=$(field "$f" date); s=$(field "$f" start); e=$(field "$f" end)
       printf 'BEGIN:VEVENT\r\nUID:%s@tcal\r\nDTSTAMP:%s\r\nDTSTART:%sT%s\r\nDTEND:%sT%s\r\nSUMMARY:%s\r\nCATEGORIES:%s\r\nEND:VEVENT\r\n' \

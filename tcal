@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync ui; do
+for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync gcal ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 
@@ -41,6 +41,7 @@ Usage: tcal [command]
   process AUDIO...               transcribe existing audio (mic [system])
   export [FILE.ics]              export events to iCalendar
   sync                           commit, pull and push the data repository
+  gcal [setup|sync|status]       import GNOME Calendar / Google calendars (read only)
   remind-check | agenda          used by the scheduler
 H
 }
@@ -93,6 +94,7 @@ case "$cmd" in
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_audio "$@" ;;
   export) export_ics "${1:-$DATA/tcal.ics}" ;;
   sync) data_sync ;;
+  gcal) gcal_cmd "$@" ;;
   remind-check) remind_check ;;
   agenda) morning_agenda ;;
   help|-h|--help) usage ;;

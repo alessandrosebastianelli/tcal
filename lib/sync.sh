@@ -1,5 +1,6 @@
 # Synchronise the data folder with its own private Git repository.
 data_sync() {
+  gcal_sync
   have git || { echo "git is not installed."; return 1; }
   [ -d "$DATA/.git" ] || { echo "Data folder is not a Git repository. Run install.sh."; return 1; }
   commit_changes || return 1

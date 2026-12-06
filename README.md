@@ -15,6 +15,7 @@ Images are rendered from the program output with demo data.
 - Events with reminders, conflict warnings, free slots and `.ics` export
 - Notes and minutes from editable Markdown templates, with follow-up of open items
 - Recurring events, trash, `.ics` import, shareable free slots
+- Read-only import of GNOME Calendar / Google calendars (`tcal gcal`)
 - People and tag pages, statistics, time tracking, countdowns
 - Task list built from the actions in your notes
 - Note export to PDF, Word, OpenDocument, PowerPoint, HTML and text

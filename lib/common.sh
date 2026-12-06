@@ -102,6 +102,7 @@ init_data() {
   [ -f "$DATA/categories" ] || printf '%s\n' 'work|34' 'professional|35' 'personal|32' 'family|33' > "$DATA/categories"
   [ -f "$DATA/.gitignore" ] || printf '%s\n' 'audio/' '.state/' '*.wav' > "$DATA/.gitignore"
   grep -qxF '.trash/' "$DATA/.gitignore" || echo '.trash/' >> "$DATA/.gitignore"
+  grep -qxF 'events/gcal/' "$DATA/.gitignore" || echo 'events/gcal/' >> "$DATA/.gitignore"
   trash_purge
   theme_categories
   migrate_notes

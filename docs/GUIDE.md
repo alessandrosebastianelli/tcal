@@ -94,6 +94,21 @@ one to make an exception; deletion offers "this and following". Editing changes 
 In day and week views press `v` to select an event of the selected day (marked with `»`), then
 Shift+arrows to move it (30 minutes or one day) and `+` / `-` to change its length.
 
+### GNOME Calendar and Google calendars (read only)
+If GNOME Calendar keeps your Google calendars synchronised, tcal can show them: it reads the local
+copy that GNOME stores, so it needs no login and no network. Needs `sqlite3` (`sudo apt install sqlite3`).
+
+    tcal gcal status     # lists the calendars it finds and how many events each has
+    tcal gcal setup      # choose a tcal category for each calendar (skip the ones you do not want)
+    tcal gcal sync       # import now (also runs when the interface opens and at every sync)
+
+Events are refreshed from GNOME: new, changed and removed ones follow, including recurring events
+(daily, weekly, monthly, yearly, exceptions and moved occurrences). The window is 30 days back and
+365 days ahead (`GCAL_PAST_DAYS`, `GCAL_FUTURE_DAYS` in the config). Imported events are stored in
+`events/gcal/`, are not committed to Git, and are not included in the `.ics` export, so nothing is
+duplicated. Changes made to them in tcal are overwritten: edit them in GNOME Calendar. You can still
+attach notes to them. Menu: Settings > Import / Choose GNOME calendars.
+
 ### Trash
 Deleted events and notes stay in `.trash/` for 30 days (`TRASH_DAYS`), not synchronised.
 Restore with `tcal restore`.

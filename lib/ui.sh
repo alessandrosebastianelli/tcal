@@ -103,6 +103,7 @@ read_input() {
 ui_main() {
   [ -t 0 ] || die "The interface needs a terminal. See: tcal help"
   view=week; NEXT=""; IN_UI=1; CUR=$(today)
+  gcal_sync >/dev/null 2>&1
   auto_sync
   theme_on; anim_init
   RESIZED=""; SEL=""; SEL_KEY=""

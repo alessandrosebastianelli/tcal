@@ -43,6 +43,18 @@ printf '2099-04-01\n1\ny\n' | t delete >/dev/null
 check "delete to trash" "No events" "$(t list 2099-04-01)"
 printf '1\n' | t restore >/dev/null
 check "restore" "Invited" "$(t list 2099-04-01)"
+# GNOME calendars (read only): a fake local calendar with a weekly series, an exception and a single event
+mkdir -p "$T/gsrc" "$T/glocal/system"
+printf '[Data Source]\nDisplayName=Personal\n[Calendar]\nBackendName=local\n' > "$T/gsrc/system-calendar.source"
+printf 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:w1\nSUMMARY:Weekly sync\nDTSTART:20990105T100000\nDTEND:20990105T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3\nEXDATE:20990112T100000\nEND:VEVENT\nBEGIN:VEVENT\nUID:s1\nSUMMARY:Lunch\nDTSTART:20990106T120000\nDTEND:20990106T130000\nEND:VEVENT\nEND:VCALENDAR\n' > "$T/glocal/system/calendar.ics"
+export GCAL_SOURCES="$T/gsrc" GCAL_LOCAL="$T/glocal" GCAL_CACHE="$T/gcache" GCAL_MAP="system-calendar=family" GCAL_PAST_DAYS=40000 GCAL_FUTURE_DAYS=40000
+check "gnome calendar import" "3 new" "$(t gcal sync)"
+check "gnome series" "2099-01-19" "$(t list 2099-01-19)"
+refute "gnome exdate" "Weekly sync" "$(t list 2099-01-12)"
+check "gnome single" "[family] Lunch" "$(t list 2099-01-06)"
+check "gnome idempotent" "0 new, 0 updated" "$(t gcal sync)"
+refute "gnome not exported" "Weekly sync" "$(t export "$T/g.ics" >/dev/null; cat "$T/g.ics")"
+unset GCAL_MAP
 git -C "$TCAL_DATA" init -q; git -C "$TCAL_DATA" config user.email t@example.com; git -C "$TCAL_DATA" config user.name test
 t sync >/dev/null
 t autocommit >/dev/null
