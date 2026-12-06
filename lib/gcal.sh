@@ -2,7 +2,8 @@
 # for example Google calendars. tcal reads the local copy kept by GNOME: no login, no network.
 # Imported events live in events/gcal/ (not committed to Git, each computer imports its own)
 # and are refreshed at every start. Changes made to them in tcal are overwritten.
-GCAL_SOURCES="${GCAL_SOURCES:-$HOME/.config/evolution/sources}"
+# Calendars added through GNOME Online Accounts (Google) are described in the cache folder.
+GCAL_SOURCES="${GCAL_SOURCES:-$HOME/.config/evolution/sources $HOME/.cache/evolution/sources}"
 GCAL_CACHE="${GCAL_CACHE:-$HOME/.cache/evolution/calendar}"
 GCAL_LOCAL="${GCAL_LOCAL:-$HOME/.local/share/evolution/calendar}"
 GCAL_PAST_DAYS="${GCAL_PAST_DAYS:-30}"
@@ -10,15 +11,25 @@ GCAL_FUTURE_DAYS="${GCAL_FUTURE_DAYS:-365}"
 
 # gcal_find -> one line per calendar: id, display name, backend (separated by \037)
 gcal_find() {
-  local f id
-  for f in "$GCAL_SOURCES"/*.source; do
-    [ -f "$f" ] || continue; id=${f##*/}; id=${id%.source}
+  local f id d seen=" "
+  for d in $GCAL_SOURCES; do for f in "$d"/*.source; do
+    [ -f "$f" ] || continue; id=${f##*/}; id=${id%.source}; seen="$seen$id "
     awk -v id="$id" '/^\[/{s=$0;next}
       s=="[Data Source]"&&/^DisplayName=/{n=substr($0,13)}
       s=="[Calendar]"{c=1}
       s=="[Calendar]"&&/^BackendName=/{b=substr($0,13)}
       END{if(c&&b!="contacts"&&b!="weather")printf "%s\037%s\037%s\n",id,n,b}' "$f"
+  done; done
+  # Google calendars of GNOME Online Accounts have no source file of their own: use the caches.
+  for d in "$GCAL_CACHE"/*/; do
+    d=${d%/}; id=${d##*/}; [ -f "$d/cache.db" ] || continue
+    case "$seen" in *" $id "*) continue ;; esac
+    printf '%s\037%s\037%s\n' "$id" "(unnamed)" cache
   done
+}
+# gcal_describe ID -> "N events, e.g. title; title; title" (helps to recognise unnamed calendars)
+gcal_describe() {
+  gcal_text "$1" 2>/dev/null | gcal_rows | awk -F'\037' '$11!="CANCELLED"{n++; if(c<3&&$2!=""&&!($2 in s)){s[$2]=1;t=t (c?"; ":"")substr($2,1,28);c++}} END{printf "%d events, e.g. %s", n, t}'
 }
 # gcal_text ID -> iCalendar text of that calendar
 gcal_text() {
@@ -27,7 +38,7 @@ gcal_text() {
   db="$GCAL_CACHE/$id/cache.db"
   if [ -f "$db" ]; then
     have sqlite3 || { echo "sqlite3 is needed to read the GNOME calendar cache (sudo apt install sqlite3)." >&2; return 1; }
-    col=$(sqlite3 -readonly "$db" "PRAGMA table_info(ECacheObjects)" 2>/dev/null | awk -F'|' '$2 ~ /Obj/{print $2;exit}')
+    col=$(sqlite3 -readonly "$db" "PRAGMA table_info(ECacheObjects)" 2>/dev/null | awk -F'|' 'toupper($2) ~ /OBJ/{print $2;exit}')
     [ -n "$col" ] || { echo "Unknown cache format: $db" >&2; return 1; }
     sqlite3 -readonly "$db" "SELECT $col FROM ECacheObjects"
   elif [ -f "$GCAL_LOCAL/$dir/calendar.ics" ]; then cat "$GCAL_LOCAL/$dir/calendar.ics"
@@ -205,18 +216,18 @@ gcal_status() {
   echo "Calendar sources: $GCAL_SOURCES"
   have sqlite3 || echo "WARNING: sqlite3 is not installed (sudo apt install sqlite3)."
   while IFS=$'\037' read -r id name be; do
-    found=1; cat="-"; for entry in $(echo "$GCAL_MAP" | tr ';' ' '); do [ "${entry%%=*}" = "$id" ] && cat=${entry#*=}; done
-    n=$(gcal_text "$id" 2>/dev/null | grep -c '^BEGIN:VEVENT')
-    printf '%-28s %-10s -> %-14s %5s events  (%s)\n' "$name" "$be" "$cat" "$n" "$id"
+    found=1; cat="-"; for entry in $(echo "${GCAL_MAP:-}" | tr ';' ' '); do [ "${entry%%=*}" = "$id" ] && cat=${entry#*=}; done
+    printf '%-14s -> %-12s %s %s\n   id %s\n' "${name:0:14}" "$cat" "$be" "$(gcal_describe "$id")" "$id"
   done < <(gcal_find)
   [ $found = 1 ] || echo "No calendars found. Open GNOME Calendar and check that the accounts are synchronised."
 }
 gcal_setup() {
-  local id name be cats c map="" n=0
+  local id name be cats c d map="" n=0
   cats=$(cut -d'|' -f1 "$DATA/categories")
   while IFS=$'\037' read -r id name be; do
+    d=$(gcal_describe "$id"); case "$d" in 0\ events*) continue ;; esac
     n=$((n+1))
-    if pick_used "Calendar \"$name\" ($be): which category? (empty = skip)" "" "$cats"; then
+    if pick_used "Calendar $name ${id:0:8}: $d. Category? (empty = skip)" "" "$cats"; then
       [ -n "$PICKED" ] || continue
       cat_exists "$PICKED" || { echo "$PICKED|36" >> "$DATA/categories"; theme_categories; }
       map="${map:+$map;}$id=$PICKED"
