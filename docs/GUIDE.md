@@ -29,7 +29,7 @@ A summary line shows events, today's events, notes and open tasks.
 | S, E | sync, export to `.ics` |
 | q | quit |
 
-Mouse: click a day to select it, click again to open it; click an event line (month and day views) to edit it; click the
+Mouse: click a day to select it, click again to open it; click an event (a block in the week and day grids, or a line in the lists) to open it directly; click the
 footer buttons; the wheel changes month. Hold Shift to select text with the mouse.
 After an action, press the next command key directly, or Enter to go back.
 
@@ -65,6 +65,7 @@ Events are drawn as colored blocks next to an hour column (08:00-19:00, extended
 Overlapping events sit side by side. Rows are 30 minutes if the terminal is tall enough, otherwise 60;
 force it with `SLOT=30` or `SLOT=60` in the config. Click a day header to select it, a block to edit
 it, or a free slot of the selected day to add an event at that time.
+Each block has a dark line under its last row, so events that touch each other stay distinguishable.
 
 ### Going back
 `Esc` leaves any menu, question or list and returns to the main screen; `Ctrl+C` stops a running
@@ -139,7 +140,11 @@ Plain text committed before encrypting a note remains in the history.
     tcal free 2026-12-07
     tcal categories
     tcal export ~/calendar.ics
-    tcal help
+    tcal new                  event form with menus
+    tcal sync                 commit, pull and push the data repository
+    tcal gcal [setup|sync|status]   read-only import of GNOME / Google calendars
+    tcal history | autocommit | restore | import | people | tags | update | version
+    tcal help                 every command
 
 Dates are `YYYY-MM-DD`, times are 24h `HH:MM[:SS]`, weeks start on Monday.
 
@@ -221,8 +226,16 @@ folder to the installer.
 ## 10. Configuration
 File: `~/.config/tcal/config`
 
-    DATA=/path/to/tcal-data
-    REMIND_DEFAULT=15
+    DATA=/path/to/tcal-data          # where events and notes live
+    REMIND_DEFAULT=15                # minutes before an event
+    EDITOR_CMD=vim                   # set with: tcal editor
+    AUTOSYNC=0                       # 1 = sync when the interface opens and closes
+    AUTOCOMMIT=0                     # 1 = commit every change with a descriptive message
+    SLOT=30                          # 30 or 60 minute rows in the grid (default: automatic)
+    TRASH_DAYS=30                    # how long deleted items stay in the trash
+    GCAL_MAP=...                     # set with: tcal gcal setup (calendar ids and categories)
+    GCAL_PAST_DAYS=30                # window of the GNOME calendar import
+    GCAL_FUTURE_DAYS=365
     OLLAMA_MODEL=qwen2.5:1.5b
     #WHISPER_BIN=whisper-cli
     #WHISPER_MODEL=/path/to/model.bin
@@ -231,11 +244,24 @@ File: `~/.config/tcal/config`
 
 ## 11. Data layout
     events/YYYY/*.md
+    events/gcal/*.md                         (imported from GNOME calendars, not in Git)
     notes/YYYY-MM-DD/CATEGORY/*.md[.gpg]     (quick notes in .../quick/)
     templates/*.md    categories    audio/
 
 Older notes stored directly in `notes/` are moved automatically, and event links are updated.
 Renaming a category does not move existing note folders.
+
+### Moving the data folder
+Close tcal, move the folder (the `.git` folder and the remote move with it), then point the config to it:
+
+    mv /old/path/tcal-data /new/path/tcal-data
+    sed -i '/^DATA=/d' ~/.config/tcal/config
+    printf 'DATA=%q\n' /new/path/tcal-data >> ~/.config/tcal/config
+
+If `TCAL_DATA` is set in your shell profile it takes precedence. On an external disk formatted as
+exFAT (readable on Linux, Windows and macOS) there are no file permissions, so use a folder on it and run
+`git config --global --add safe.directory /new/path/tcal-data` and `git -C /new/path/tcal-data config core.filemode false`.
+If the disk is unplugged tcal cannot find the data and reminders stop.
 
 ## 12. Reset: delete the data and start from scratch
 tcal has no database server: everything is in the data folder (see `DATA` in `~/.config/tcal/config`).
