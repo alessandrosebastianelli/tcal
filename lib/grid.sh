@@ -61,9 +61,10 @@ grid_column() { # DAY_INDEX DATE ROWS
         line="$line$FIT"
       else
         case $((r-S[found])) in 0) fit $w " ${T[$found]}" ;; 1) fit $w " ${TM[$found]}" ;; 2) fit $w " ${T[$found]:$((w-1))}" ;; *) fit $w "" ;; esac
-        # Border: a dark line under the last row of every block, so that blocks that touch
-        # each other stay distinguishable. Overlapping blocks are separated by a one column gap.
-        k="${C[$found]}"; [ $((r+1)) -eq ${E[$found]} ] && k="$k;4"
+        # Border: a dark line on the top edge of the first row of every block (SGR 53, overline),
+        # so that blocks that touch each other stay distinguishable and no colour is left
+        # under the line. Overlapping blocks are separated by a one column gap.
+        k="${C[$found]}"; [ $((r-S[found])) -eq 0 ] && k="$k;53"
         if [ $lanes -gt 1 ] && [ $l -lt $((lanes-1)) ]; then line="$line"$'\033['"${k}m${FIT:0:$((w-1))}"$'\033[0m '
         else line="$line"$'\033['"${k}m$FIT"$'\033[0m'; fi
       fi

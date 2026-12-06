@@ -65,7 +65,8 @@ Events are drawn as colored blocks next to an hour column (08:00-19:00, extended
 Overlapping events sit side by side. Rows are 30 minutes if the terminal is tall enough, otherwise 60;
 force it with `SLOT=30` or `SLOT=60` in the config. Click a day header to select it, a block to edit
 it, or a free slot of the selected day to add an event at that time.
-Each block has a dark line under its last row, so events that touch each other stay distinguishable.
+Each block has a dark line on its top edge (terminal "overline" attribute), so events that touch each other stay
+distinguishable. A terminal without overline support simply shows no line.
 
 ### Going back
 `Esc` leaves any menu, question or list and returns to the main screen; `Ctrl+C` stops a running
