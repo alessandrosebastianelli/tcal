@@ -324,8 +324,62 @@ Notes:
 ## 13. Troubleshooting
 | Problem | Fix |
 |---|---|
-| `tcal: command not found` | add `~/.local/bin` to PATH, open a new terminal |
-| Ollama unreachable | `sudo systemctl start ollama` or `ollama serve` |
+| `tcal: command not found` | add `~/.local/bin` to PATH and open a new terminal (see Windows below if you use Git Bash) |
+| A copied command fails with `$'\302\203...'` or `ssource: not found` | the paste added an invisible character or a typo; type the command by hand |
+| Ollama unreachable | `sudo systemctl start ollama` or `ollama serve` (Windows: open the Ollama app) |
+| `tcal doctor` shows a missing Ollama model | `ollama pull qwen2.5:1.5b` |
 | No reminders | check `crontab -l` and `tcal agenda` |
 | GitHub rejects the password | use a token or `gh auth login` |
+| `Pull failed: resolve conflicts` on the first sync of a second computer | see "First sync of a second computer" below |
+| The data folder is on an external disk and tcal finds nothing | mount the disk first; see "Moving the data folder" |
 | Anything else | `bash -x "$(command -v tcal)" COMMAND` (not with passwords) |
+
+### GNOME and Google calendars
+| Problem | Fix |
+|---|---|
+| `tcal gcal status` lists calendars with 0 events | install `sqlite3` (`sudo apt install sqlite3`) and run it again |
+| Calendars appear as `(unnamed)` | normal for Google calendars: GNOME stores no name locally. Recognise them by the sample titles, and choose the category in `tcal gcal setup` |
+| A calendar is missing | open GNOME Calendar once so that it synchronises, then run `tcal gcal status` |
+| Holiday calendars show up | skip them in `tcal gcal setup` (choose `(empty)` or press Esc) |
+| Stop the import | `sed -i '/^GCAL_MAP=/d' ~/.config/tcal/config`, then delete the `events/gcal` folder in your data folder |
+| An imported event comes back after deleting it | it is refreshed from GNOME at every import; delete it in GNOME Calendar |
+
+### Recording with headphones or in an online meeting
+On Linux tcal records your microphone and, separately, a copy of the default audio output, so it does not block
+either: the meeting application keeps working. Both sides are recorded with headphones ("Me" and "Others"; all remote
+participants share one channel). Connect the headphones **before** starting, because the output is read when the recording
+starts; an application that uses a non-default output, or a Bluetooth headset that changes profile during the call, leaves
+"Others" silent. Test with a short recording first (`pactl get-default-sink`, `pactl list short sinks`) and set
+`SYSTEM_DEVICE` in the config if needed. Ask the participants for consent.
+
+### Windows (Git Bash)
+1. Install Git for Windows, open Git Bash, clone the repository and run `bash install.sh`.
+2. `tcal` is a small launcher in `~/.local/bin` (Git Bash cannot create real links). If you move or re-download the code folder,
+   recreate it from the code folder:
+
+       printf '#!/usr/bin/env bash\nexec bash "%s/tcal" "$@"\n' "$PWD" > ~/.local/bin/tcal && chmod +x ~/.local/bin/tcal
+
+3. If `tcal` is not found in new windows: `echo 'source ~/.bashrc' > ~/.bash_profile`. After installing programs, close and reopen Git Bash,
+   because an open window does not see them.
+4. Install the tools with `winget` (from PowerShell): `Gyan.FFmpeg`, `JohnMacFarlane.Pandoc`, `Ollama.Ollama` and, optionally,
+   `TheDocumentFoundation.LibreOffice`. Exit code 1602 means the installation was cancelled: accept the administrator prompt.
+5. whisper.cpp: download the Windows build (`whisper-bin-x64.zip`) from a `bNNNN` pre-release on the whisper.cpp GitHub releases page
+   (the `v1.x` releases contain only source code). Extract it anywhere and set in the config:
+
+       WHISPER_BIN=/c/path/to/whisper-cli.exe
+       WHISPER_MODEL=/c/Users/YOU/.local/share/tcal/ggml-base.bin
+
+6. Recording: set `MIC_DEVICE` and `SYSTEM_DEVICE` (see section 7). Without a loopback device only the microphone is recorded.
+7. Messages such as `LF will be replaced by CRLF` are harmless; `git config core.autocrlf false` hides them.
+
+### First sync of a second computer
+If both computers created the data repository, the first `tcal sync` can stop with a conflict in `categories` (both created it).
+Keep the version from the first computer (during a rebase, "ours" is the remote one):
+
+    cd /path/to/tcal-data
+    git checkout --ours categories
+    git add categories
+    GIT_EDITOR=true git rebase --continue
+    tcal sync
+
+Before the first commit on a computer, run `git pull --rebase` in the code folder if you also push the program from another computer.
