@@ -20,6 +20,7 @@ Images are rendered from the program output with demo data.
 - Task list built from the actions in your notes
 - Note export to PDF, Word, OpenDocument, PowerPoint, HTML and text
 - Optional password encryption of notes (GnuPG, AES256)
+- Meeting "mix": type notes while recording and get one note with your text, summary and transcript
 - Meeting recording, local transcription and English translation (whisper.cpp), summary (Ollama)
 - Synchronisation through your own private Git repository
 

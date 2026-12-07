@@ -74,10 +74,11 @@ event_edit() {
   event_pick "${CUR:-}" || return 0
   local f="$PICK" c
   [ -n "$(field "$f" src)" ] && echo "NOTE: imported from a GNOME calendar; changes are overwritten at the next import."
-  echo "1) edit form  2) create/open linked note  3) record audio  4) edit file in editor"
+  echo "1) edit form  2) create/open linked note  3) record audio  4) edit file in editor  5) meeting: my notes + recording (mix)"
   ask c "Choice" 1
   if [ "$c" = 2 ]; then event_note "$f"; return; fi
   if [ "$c" = 3 ]; then event_record "$f"; return; fi
+  if [ "$c" = 5 ]; then meeting_mix "$f"; return; fi
   if [ "$c" != 4 ]; then event_form "$f"; return; fi
   edit_file "$f"
   local d s e t new

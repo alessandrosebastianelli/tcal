@@ -211,6 +211,19 @@ optionally, an Ollama summary marked as generated. Check them before relying on 
 - macOS: install a loopback driver (for example BlackHole) and set `SYSTEM_DEVICE`.
 - Windows: set `MIC_DEVICE` and `SYSTEM_DEVICE` (`ffmpeg -list_devices true -f dshow -i dummy`).
 
+### Notes while recording: the "mix"
+Three ways to keep a meeting: a **simple note** (`n`, text only), an **audio note** (`r`, recording only, with transcript and summary)
+and the **mix**, which does both in one note. Start it with `tcal meeting`, from the Notes menu ("Meeting: notes + recording"),
+or from an event (`e`, then `5`, so that the note is linked to the event).
+
+1. tcal creates the note from a template (or reuses the note already linked to the event) and starts recording in the background.
+2. Your editor opens on the note: type your notes as usual.
+3. When you **close the editor** the recording stops, and tcal transcribes it (and summarises it if you choose Ollama).
+
+The result is a single note: the AI summary on top, then what you typed, then the English translation and the original
+transcript. Parts written by the AI are marked as such, and the transcript stays separate from your text. An event whose note is
+encrypted must be decrypted first.
+
 ## 8. Reminders
 A scheduled job checks every minute and a morning agenda is sent at 08:30.
 Test with `tcal agenda`.

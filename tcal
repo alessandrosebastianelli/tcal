@@ -38,6 +38,7 @@ Usage: tcal [command]
   backup | autosync | doctor     encrypted backup, auto-sync on/off, setup check
   editor                         choose the text editor
   record                         record and transcribe a meeting or voice note
+  meeting                        type notes while recording: one note with your notes, summary and transcript
   process AUDIO...               transcribe existing audio (mic [system])
   export [FILE.ics]              export events to iCalendar
   sync                           commit, pull and push the data repository
@@ -91,6 +92,7 @@ case "$cmd" in
   slots) week_free "${1:-$(today)}" "${2:-}" ;;
   editor) choose_editor ;;
   record) record ;;
+  meeting) meeting_mix ;;
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_audio "$@" ;;
   export) export_ics "${1:-$DATA/tcal.ics}" ;;
   sync) data_sync ;;

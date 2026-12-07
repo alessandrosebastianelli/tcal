@@ -55,6 +55,16 @@ check "gnome single" "[family] Lunch" "$(t list 2099-01-06)"
 check "gnome idempotent" "0 new, 0 updated" "$(t gcal sync)"
 refute "gnome not exported" "Weekly sync" "$(t export "$T/g.ics" >/dev/null; cat "$T/g.ics")"
 unset GCAL_MAP
+# Meeting mix with fake ffmpeg, whisper and editor: notes + transcript end up in the same note
+mkdir -p "$T/fbin"
+printf '#!/bin/bash\nout="${@: -1}"\ncase " $* " in *" pulse "*) trap '"'"'echo RIFF > "$out"; exit 0'"'"' TERM; sleep 60 & wait ;; *) echo conv > "$out" ;; esac\n' > "$T/fbin/ffmpeg"
+printf '#!/bin/bash\necho "[00:00:01.000 --> 00:00:03.000]   hello team"\n' > "$T/fbin/whisper-cli"
+printf '#!/bin/bash\necho "- my typed note" >> "$1"; sleep 1\n' > "$T/fbin/fakeeditor"
+chmod +x "$T/fbin/"*; touch "$T/model.bin"
+printf 'WHISPER_BIN=whisper-cli\nWHISPER_MODEL=%s\nEDITOR_CMD=fakeeditor\n' "$T/model.bin" > "$T/mixconf"
+MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
+check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"
+check "mix has transcript" "Me: hello team" "$(cat "$TCAL_DATA/$MIXNOTE")"
 git -C "$TCAL_DATA" init -q; git -C "$TCAL_DATA" config user.email t@example.com; git -C "$TCAL_DATA" config user.name test
 t sync >/dev/null
 t autocommit >/dev/null
