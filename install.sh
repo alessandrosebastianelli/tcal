@@ -20,7 +20,12 @@ if [ ! -f "$CONF" ]; then
     echo '#WHISPER_BIN=whisper-cli'; echo '#MIC_DEVICE=""'; echo '#SYSTEM_DEVICE=""'; } > "$CONF"
 fi
 . "$CONF"
-chmod +x "$SRC/tcal"; ln -sf "$SRC/tcal" "$HOME/.local/bin/tcal"
+chmod +x "$SRC/tcal"
+case "$(uname -s)" in
+  # Git Bash turns a link into a plain copy, which cannot find its lib folder: use a small launcher.
+  MINGW*|MSYS*|CYGWIN*) printf '#!/usr/bin/env bash\nexec bash "%s/tcal" "$@"\n' "$SRC" > "$HOME/.local/bin/tcal"; chmod +x "$HOME/.local/bin/tcal" ;;
+  *) ln -sf "$SRC/tcal" "$HOME/.local/bin/tcal" ;;
+esac
 yes_ "Choose the text editor now?" && "$SRC/tcal" editor
 "$SRC/tcal" help >/dev/null
 case ":$PATH:" in
