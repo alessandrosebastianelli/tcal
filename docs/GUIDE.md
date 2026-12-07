@@ -332,6 +332,7 @@ Notes:
 | GitHub rejects the password | use a token or `gh auth login` |
 | `Pull failed: resolve conflicts` on the first sync of a second computer | see "First sync of a second computer" below |
 | The data folder is on an external disk and tcal finds nothing | mount the disk first; see "Moving the data folder" |
+| On Windows a terminal window flashes now and then | reminders ran in a visible console: update the code and run `bash install.sh` again (answer `n` to everything except the reminders), it recreates the tasks hidden |
 | Anything else | `bash -x "$(command -v tcal)" COMMAND` (not with passwords) |
 
 ### GNOME and Google calendars

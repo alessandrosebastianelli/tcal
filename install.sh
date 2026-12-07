@@ -99,9 +99,12 @@ P
       plist local.tcal.remind remind-check '<key>StartInterval</key><integer>60</integer>'
       plist local.tcal.agenda agenda '<key>StartCalendarInterval</key><dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>' ;;
     MINGW*|MSYS*|CYGWIN*)
-      B=$(cygpath -w "$(command -v bash)"); S="$SRC/tcal"
-      MSYS_NO_PATHCONV=1 schtasks /Create /F /TN tcal-remind /SC MINUTE /MO 1 /TR "\"$B\" -lc \"'$S' remind-check\""
-      MSYS_NO_PATHCONV=1 schtasks /Create /F /TN tcal-agenda /SC DAILY /ST 08:30 /TR "\"$B\" -lc \"'$S' agenda\"" ;;
+      # The tasks start through a tiny VBScript so that no console window flashes every minute.
+      B=$(cygpath -w "$(command -v bash)"); S="$SRC/tcal"; VBS="$HOME/.local/share/tcal/hidden.vbs"
+      printf 'Set sh = CreateObject("WScript.Shell")\r\nsh.Run """" & WScript.Arguments(0) & """ -lc ""\x27"" & WScript.Arguments(1) & ""\x27 "" & WScript.Arguments(2) & """", 0, False\r\n' > "$VBS"
+      V=$(cygpath -w "$VBS")
+      MSYS_NO_PATHCONV=1 schtasks /Create /F /TN tcal-remind /SC MINUTE /MO 1 /TR "wscript.exe //B \"$V\" \"$B\" \"$S\" remind-check"
+      MSYS_NO_PATHCONV=1 schtasks /Create /F /TN tcal-agenda /SC DAILY /ST 08:30 /TR "wscript.exe //B \"$V\" \"$B\" \"$S\" agenda" ;;
     *)
       if have crontab; then
         { crontab -l 2>/dev/null | awk '/^# >>> tcal/{s=1} !s{print} /^# <<< tcal/{s=0}'
