@@ -48,25 +48,13 @@ pick_sys() {
   fi
 }
 record() {
-  have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
-  echo "Reminder: tell all participants that the meeting is being recorded."
-  confirm "Do you have their consent / are you alone?" || return 0
-  pick_mic || return 1
-  pick_sys || return 1
-  local stamp base sys="$SYS_NOW" pid=""
-  stamp=$(date +%Y-%m-%d_%H%M%S); base="$DATA/audio/$stamp"
-  if [ -z "$sys" ] && [ "$(uname -s)" = Linux ] && have pactl; then sys="$(pactl get-default-sink 2>/dev/null).monitor"; [ "$sys" = .monitor ] && sys=""; fi
-  want_sys || sys=""
-  if [ -n "$sys" ]; then
-    ff_input "$sys" || return 1
-    ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.system.wav" & pid=$!
-  fi
-  ff_input "$MIC_NOW" || { echo "Set MIC_DEVICE in $CONF"; [ -n "$pid" ] && kill -TERM $pid; return 1; }
+  local k
+  record_bg || return 0
   echo "Recording... press q to stop."
-  ffmpeg -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.mic.wav"
-  [ -n "$pid" ] && { kill -TERM $pid 2>/dev/null; wait $pid 2>/dev/null; }
-  [ -s "$base.mic.wav" ] || { echo "Recording failed."; return 1; }
-  if [ -n "$pid" ] && [ -s "$base.system.wav" ]; then process_audio "$base.mic.wav" "$base.system.wav"; else process_audio "$base.mic.wav"; fi
+  while IFS= read -r -s -n1 k; do [ "$k" = q ] && break; done
+  echo "Stopping the recording..."; rec_stop; rec_check
+  [ -s "${REC_FILES[0]}" ] || { echo "Recording failed."; return 1; }
+  if [ -n "${REC_FILES[1]:-}" ] && [ -s "${REC_FILES[1]}" ]; then process_audio "${REC_FILES[0]}" "${REC_FILES[1]}"; else process_audio "${REC_FILES[0]}"; fi
 }
 # transcribe WAV SPEAKER [-tr] -> "[time] Speaker: text"
 whisper_threads() { local n; n=$(nproc 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-4}"); [ "$n" -gt 8 ] && n=8; [ "$n" -ge 1 ] 2>/dev/null || n=4; echo "$n"; }
@@ -219,31 +207,96 @@ event_record() {
   fi
 }
 
+# Level (dB) of the loudest sample of a recording; empty when the file is empty or unreadable.
+wav_level() { ffmpeg -nostdin -hide_banner -i "$1" -af volumedetect -f null - 2>&1 | awk '/max_volume/{print $(NF-1)}'; }
+# Start one capture in the background: cap_start INDEX FILE (FF holds the input).
+# On Windows ffmpeg.exe is a native program that a kill would end without closing the file, and it could keep the
+# microphone busy for other applications. So it is stopped the polite way: tcal sends it "q" through a pipe.
+cap_start() {
+  local k=$1 out=$2 fd=$((20+$1)) fifo
+  REC_FILES[$k]="$out"; REC_FDS[$k]=""
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      fifo="$out.ctl"; rm -f "$fifo"
+      if mkfifo "$fifo" 2>/dev/null; then
+        ffmpeg -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$out" < "$fifo" & REC_PIDS[$k]=$!
+        eval "exec $fd>\"\$fifo\""; REC_FDS[$k]=$fd; REC_CTL[$k]="$fifo"
+        return 0
+      fi ;;
+  esac
+  ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$out" & REC_PIDS[$k]=$!
+}
+# Choose the devices and start the captures of BASE.mic.wav (and BASE.system.wav). Sets REC_PIDS and REC_FILES.
+start_capture() { # BASE
+  local base=$1 sys i
+  pick_mic || return 1
+  pick_sys || return 1
+  sys="$SYS_NOW"
+  if [ -z "$sys" ] && [ "$(uname -s)" = Linux ] && have pactl; then sys="$(pactl get-default-sink 2>/dev/null).monitor"; [ "$sys" = .monitor ] && sys=""; fi
+  [ -n "$sys" ] && { want_sys || sys=""; }
+  REC_PIDS=(); REC_FILES=(); REC_FDS=(); REC_CTL=()
+  ff_input "$MIC_NOW" || { echo "Set MIC_DEVICE in $CONF"; return 1; }
+  cap_start 0 "$base.mic.wav"
+  if [ -n "$sys" ] && ff_input "$sys"; then cap_start 1 "$base.system.wav"; fi
+  sleep 1
+  for i in "${!REC_PIDS[@]}"; do
+    kill -0 "${REC_PIDS[$i]}" 2>/dev/null || { echo "The recording did not start. Check the audio devices; on Windows another application may hold the device in exclusive mode (see the guide)."; rec_stop; return 1; }
+  done
+}
 # Start the recording in the background (microphone, and system audio when available).
-# Sets REC_PIDS and REC_FILES (microphone first).
 record_bg() {
   have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
   echo "Reminder: tell all participants that the meeting is being recorded."
   confirm "Do you have their consent / are you alone?" || return 1
-  pick_mic || return 1
-  pick_sys || return 1
-  local stamp base sys="$SYS_NOW" i
-  stamp=$(date +%Y-%m-%d_%H%M%S); base="$DATA/audio/$stamp"; mkdir -p "$DATA/audio"
-  if [ -z "$sys" ] && [ "$(uname -s)" = Linux ] && have pactl; then sys="$(pactl get-default-sink 2>/dev/null).monitor"; [ "$sys" = .monitor ] && sys=""; fi
-  [ -n "$sys" ] && { want_sys || sys=""; }
-  REC_PIDS=(); REC_FILES=()
-  ff_input "$MIC_NOW" || { echo "Set MIC_DEVICE in $CONF"; return 1; }
-  ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.mic.wav" & REC_PIDS[0]=$!; REC_FILES[0]="$base.mic.wav"
-  if [ -n "$sys" ] && ff_input "$sys"; then
-    ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.system.wav" & REC_PIDS[1]=$!; REC_FILES[1]="$base.system.wav"
-  fi
-  sleep 1
-  for i in "${!REC_PIDS[@]}"; do kill -0 "${REC_PIDS[$i]}" 2>/dev/null || { echo "The recording did not start (check the audio devices in $CONF)."; rec_stop; return 1; }; done
+  mkdir -p "$DATA/audio"
+  start_capture "$DATA/audio/$(date +%Y-%m-%d_%H%M%S)"
 }
+# Stop the captures and make sure no ffmpeg keeps the microphone or the audio device busy.
 rec_stop() {
-  local p
-  for p in ${REC_PIDS[@]+"${REC_PIDS[@]}"}; do kill -TERM "$p" 2>/dev/null; done
-  for p in ${REC_PIDS[@]+"${REC_PIDS[@]}"}; do wait "$p" 2>/dev/null; done
+  local k p fd n
+  for ((k=0;k<${#REC_PIDS[@]};k++)); do
+    p=${REC_PIDS[$k]}; fd=${REC_FDS[$k]:-}
+    if [ -n "$fd" ]; then printf 'q' >&"$fd" 2>/dev/null; eval "exec $fd>&-"; else kill -TERM "$p" 2>/dev/null; fi
+  done
+  for ((k=0;k<${#REC_PIDS[@]};k++)); do
+    p=${REC_PIDS[$k]}; n=0
+    while kill -0 "$p" 2>/dev/null && [ $n -lt 40 ]; do sleep 0.25; n=$((n+1)); done
+    if kill -0 "$p" 2>/dev/null; then
+      have taskkill && taskkill //F //T //PID "$(cat "/proc/$p/winpid" 2>/dev/null || echo "$p")" >/dev/null 2>&1
+      kill -KILL "$p" 2>/dev/null
+    fi
+    wait "$p" 2>/dev/null
+    [ -n "${REC_CTL[$k]:-}" ] && rm -f "${REC_CTL[$k]}"
+  done
+  return 0
+}
+# Warn when a track is empty or silent (typically the other participants on Windows).
+rec_check() {
+  local k lvl name
+  for ((k=0;k<${#REC_FILES[@]};k++)); do
+    [ $k = 0 ] && name="Your microphone" || name="The other participants"
+    lvl=$(wav_level "${REC_FILES[$k]}")
+    if [ -z "$lvl" ]; then echo "WARNING: $name: the recording is empty or damaged."
+    elif awk -v l="$lvl" 'BEGIN{exit !(l+0 < -65)}'; then echo "WARNING: $name: the track is silent. Run: tcal audiotest"; fi
+  done
+}
+# Records 6 seconds from the chosen devices and shows the levels, to check them before a meeting.
+audio_test() {
+  have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
+  local base k lvl name
+  base="${TMPDIR:-/tmp}/tcal-audiotest.$$"
+  start_capture "$base" || return 1
+  echo "Recording 6 seconds: speak, and play some sound (a video, a call) at the same time..."
+  sleep 6; rec_stop
+  for ((k=0;k<${#REC_FILES[@]};k++)); do
+    [ $k = 0 ] && name="Microphone" || name="Others (system audio)"
+    lvl=$(wav_level "${REC_FILES[$k]}")
+    if [ -z "$lvl" ]; then echo "  $name: nothing recorded"
+    elif awk -v l="$lvl" 'BEGIN{exit !(l+0 < -65)}'; then echo "  $name: SILENT ($lvl dB)"
+    else echo "  $name: OK ($lvl dB)"; fi
+  done
+  [ -n "${REC_FILES[1]:-}" ] || echo "  Others: not recorded (no device chosen)"
+  rm -f "$base".*
 }
 # Meeting "mix": you type notes in the editor while the meeting is recorded. When the editor closes,
 # the recording stops and ONE note gets your notes, the AI summary and the transcripts.
@@ -264,7 +317,7 @@ meeting_mix() {
   record_bg || return 1
   echo "Recording. Write your notes; CLOSE THE EDITOR to stop the recording."
   edit_file "$note" || { rec_stop; echo "Editor failed: recording stopped."; return 1; }
-  echo "Stopping the recording..."; rec_stop
+  echo "Stopping the recording..."; rec_stop; rec_check
   [ -s "${REC_FILES[0]}" ] || { echo "Recording failed. Your notes are in ${note#$DATA/}"; return 1; }
   for f in "${REC_FILES[@]}"; do [ -s "$f" ] && files[${#files[@]}]="$f"; done
   LAST_NOTE=""

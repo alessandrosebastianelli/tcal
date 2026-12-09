@@ -38,6 +38,7 @@ Usage: tcal [command]
   backup | autosync | doctor     encrypted backup, auto-sync on/off, setup check
   editor                         choose the text editor
   record                         record and transcribe a meeting or voice note
+  audiotest                      test the microphone and the other participants' audio (6 seconds)
   whisper-model                  choose the transcription model (downloads it)
   summary-model                  choose the Ollama model for the summary
   meeting                        type notes while recording: one note with your notes, summary and transcript
@@ -95,6 +96,7 @@ case "$cmd" in
   editor) choose_editor ;;
   record) record ;;
   meeting) meeting_mix ;;
+  audiotest) audio_test ;;
   whisper-model) whisper_menu ;;
   summary-model) ollama_menu ;;
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_audio "$@" ;;

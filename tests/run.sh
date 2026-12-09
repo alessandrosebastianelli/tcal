@@ -83,7 +83,7 @@ refute "gnome not exported" "Weekly sync" "$(t export "$T/g.ics" >/dev/null; cat
 unset GCAL_MAP
 # Meeting mix with fake ffmpeg, whisper and editor: notes + transcript end up in the same note
 mkdir -p "$T/fbin"
-printf '#!/bin/bash\nout="${@: -1}"\ncase " $* " in *" pulse "*) trap '"'"'echo RIFF > "$out"; exit 0'"'"' TERM; sleep 60 & wait ;; *) echo conv > "$out" ;; esac\n' > "$T/fbin/ffmpeg"
+printf '#!/bin/bash\nout="${@: -1}"\ncase " $* " in *volumedetect*) echo "max_volume: -20.0 dB" >&2; exit 0 ;; esac\ncase " $* " in *" pulse "*) trap '"'"'echo RIFF > "$out"; exit 0'"'"' TERM; sleep 60 & wait ;; *) echo conv > "$out" ;; esac\n' > "$T/fbin/ffmpeg"
 printf '#!/bin/bash\necho "[00:00:01.000 --> 00:00:03.000]   hello team"\n' > "$T/fbin/whisper-cli"
 printf '#!/bin/bash\necho "- my typed note" >> "$1"; sleep 1\n' > "$T/fbin/fakeeditor"
 chmod +x "$T/fbin/"*; touch "$T/model.bin"
@@ -134,6 +134,25 @@ check "windows system menu" "S:Stereo Mix (Realtek)" "$WM"
 check "system device remembered" "S2:Stereo Mix (Realtek)" "$WM"
 check "same device refused" "S3:[]" "$WM"
 check "none option" "S4:[]" "$WM"
+# Windows-style stop: ffmpeg gets "q" on stdin, nothing is left running, the audio test reports levels
+mkdir -p "$T/w2"
+cp "$T/wbin/uname" "$T/w2/uname"
+cat > "$T/w2/ffmpeg" <<'E'
+#!/bin/bash
+out="${@: -1}"
+case " $* " in *volumedetect*) echo "max_volume: -20.0 dB" >&2; exit 0 ;; esac
+echo RIFF > "$out"; while IFS= read -r -n1 k; do [ "$k" = q ] && exit 0; done
+E
+chmod +x "$T/w2/"*
+AT=$(cd "$T" && TCAL_HOME="$OLDPWD" PATH="$T/w2:$PATH" TCAL_CONFIG="$T/w2conf" MIC_DEVICE=mic SYSTEM_DEVICE=sys TMPDIR="$T" "$BASH" -c '
+  cd "$TCAL_HOME"; for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync gcal ui; do . lib/$f.sh; done
+  audio_test
+  echo "left:$(pgrep -f "[b]ash [^ ]*w2/ffmpeg " | wc -l | tr -d " ")"; echo "ctl:$(ls "$TMPDIR" | grep -c "tcal-audiotest")"
+' 2>&1)
+check "audio test mic ok" "Microphone: OK (-20.0 dB)" "$AT"
+check "audio test others ok" "Others (system audio): OK" "$AT"
+check "no ffmpeg left" "left:0" "$AT"
+check "temp files removed" "ctl:0" "$AT"
 MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
 check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"
 check "mix has transcript" "Me: hello team" "$(cat "$TCAL_DATA/$MIXNOTE")"

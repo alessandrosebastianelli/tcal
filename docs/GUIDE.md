@@ -393,6 +393,21 @@ starts; an application that uses a non-default output, or a Bluetooth headset th
 "Others" silent. Test with a short recording first (`pactl get-default-sink`, `pactl list short sinks`) and set
 `SYSTEM_DEVICE` in the config if needed. Ask the participants for consent.
 
+### Windows: Teams says "microphone not available", or the other participants are silent
+- **Check the levels before the meeting**: `tcal audiotest` (also in Settings) records 6 seconds from the devices you
+  choose and tells you whether the microphone and "Others" are OK or SILENT. Play a video or join a call while it runs.
+  After every recording tcal also warns when a track is silent.
+- **Others silent**: Windows only gives access to what you hear through a device such as "Stereo Mix" (Sound settings,
+  Recording tab, show disabled devices, enable it) or a virtual audio cable. It follows the **default** playback device:
+  make the headphones (or the speakers) the default output and let Teams use it. A USB or Bluetooth headset that is not
+  the default output is not captured.
+- **Teams cannot use the microphone while tcal records**: some drivers give a device to one application at a time. Open
+  Sound settings, the microphone, Additional device properties, Advanced, and untick "Allow applications to take
+  exclusive control of this device" (also for Teams' own device). tcal releases the microphone as soon as the recording
+  ends; check with `tasklist | grep -i ffmpeg` that no `ffmpeg.exe` is left, and close it with `taskkill //F //IM ffmpeg.exe`.
+- **Two tcal windows**: do not record in both at the same time: they would open the same microphone twice. Start the
+  second recording after the first one has ended (transcription can go on in the other window: it does not use the devices).
+
 ### Windows (Git Bash)
 1. Install Git for Windows, open Git Bash, clone the repository and run `bash install.sh`.
 2. `tcal` is a small launcher in `~/.local/bin` (Git Bash cannot create real links). If you move or re-download the code folder,
