@@ -3,6 +3,7 @@ cat_color() { awk -F'|' -v c="$1" '$1==c{print $2;f=1} END{if(!f)print "38;5;252
 cat_exists() { awk -F'|' -v c="$1" '$1==c{f=1} END{exit !f}' "$DATA/categories"; }
 # All event files, chronological (file names start with date and time).
 # Like event_files, but in the interface it skips the calendars hidden from the views (HIDE_CATS="a|b").
+ev_grep() { ev_roots; grep -r --include='*.md' "$@" "${EVROOTS[@]}" 2>/dev/null; }
 view_files() {
   if [ -z "${IN_UI:-}" ] || [ -z "${HIDE_CATS:-}" ]; then event_files "$@"; return; fi
   local a=() f; while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "$@")
@@ -11,7 +12,10 @@ view_files() {
     FNR==1{c="";k=0} /^---\r?$/{k++} k==1&&/^category:/{c=$0;sub(/^category: */,"",c);sub(/\r$/,"",c)}
     k==2&&!(FILENAME in s){s[FILENAME]=1; if(!(c in H))print FILENAME}' "${a[@]}"
 }
-event_files() { local f; for f in "$DATA"/events/*/${1:-}*.md; do [ -f "$f" ] && echo "$f"; done; }
+event_files() {
+  if vault_on; then vault_event_files "${1:-}"; return; fi
+  local f; for f in "$DATA"/events/*/${1:-}*.md; do [ -f "$f" ] && echo "$f"; done
+}
 # Read the front matter once, without starting external programs.
 load_event() {
   local l n=0; E_title=""; E_date=""; E_start=""; E_end=""; E_category=""
@@ -49,8 +53,9 @@ conflicts() {
     if [[ "$2" < "$(field "$f" end)" && "$3" > "$(field "$f" start)" ]]; then echo "WARNING: overlaps with: $(field "$f" title)"; fi
   done < <(event_files "$1")
 }
-event_path() { # DATE START TITLE
+event_path() { # DATE START TITLE [CATEGORY]
   local dir="$DATA/events/${1:0:4}" base n=1 p
+  vault_on && dir=$(vault_event_dir "$1" "${4:-inbox}")
   mkdir -p "$dir"; base="$dir/$1_${2//:/}_$(slug "$3")"; p="$base.md"
   while [ -e "$p" ]; do n=$((n+1)); p="$base-$n.md"; done
   echo "$p"
@@ -71,7 +76,7 @@ event_add() {
   ask r "Reminder, minutes before (0 = none)" "$REMIND_DEFAULT"
   case "$r" in ''|*[!0-9]*) r=$REMIND_DEFAULT ;; esac
   conflicts "$d" "$s" "$e"
-  local p; p=$(event_path "$d" "$s" "$title")
+  local p; p=$(event_path "$d" "$s" "$title" "$c")
   printf -- '---\ntitle: %s\ndate: %s\nstart: %s\nend: %s\ncategory: %s\nremind: %s\nnote:\n---\n' "$title" "$d" "$s" "$e" "$c" "$r" > "$p"
   echo "Saved: ${p#$DATA/}"
 }
@@ -95,7 +100,7 @@ event_edit() {
   if ! valid_date "$d" || [ -z "$s" ] || [ -z "$e" ] || ! [[ "$e" > "$s" ]]; then echo "WARNING: invalid date or time, please edit again: $f"; return 1; fi
   set_field "$f" start "$s"; set_field "$f" end "$e"
   conflicts "$d" "$s" "$e" "$f"
-  case "${f##*/}" in "${d}_${s//:/}_"*) ;; *) new=$(event_path "$d" "$s" "$t"); mv "$f" "$new" ;; esac
+  case "${f##*/}" in "${d}_${s//:/}_"*) ;; *) new=$(event_path "$d" "$s" "$t" "$(field "$f" category)"); mv "$f" "$new" ;; esac
 }
 event_delete() {
   event_pick "${CUR:-}" || return 0

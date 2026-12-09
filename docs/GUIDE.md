@@ -305,9 +305,14 @@ In this mode:
   The calendar is the category of the note (WORK, PERSONAL...); the folder is the template it was made from
   (the "meeting" template gives `meeting-notes`, a recording gives `recordings`, quick notes go to `INBOX/quick`).
 - Every note starts with the tags `#tcal #tcal/work #tcal/work/meeting-notes` and an `Up:` link to its folder.
-- Every folder has a **hub note** named like the folder (`WORK/WORK.md`, `WORK/meeting-notes/meeting-notes.md`):
+- Every folder has a **hub note** named like the folder (`WORK/WORK.md`, `WORK/meeting-notes/WORK-meeting-notes.md`; below the calendar the name is prefixed with the parent's, so every hub is unique in the graph):
   it links the level above and lists what is inside, notes included, automatically. `TCAL/TCAL.md` is the top.
   Links are written with the full path (`[[TCAL/WORK/WORK|WORK]]`), so they stay unambiguous in a big vault.
+- Events live in the calendar too: `TCAL/WORK/events/2026/12/09/2026-12-09_100000_weekly-sync.md`, with the tags
+  `#tcal #tcal/work #tcal/work/events` and an `Up:` link to the day hub. The hubs chain WORK > WORK-events >
+  WORK-events-2026 > WORK-events-2026-12 > WORK-events-2026-12-09. Changing an event's calendar or date moves the file.
+- Events imported from Google Calendar go to `TCAL/<CALENDAR>/events/gcal/` without tags or hubs, to keep the graph clean.
+- `tcal vault rebuild` recreates every hub, tag and link and moves misplaced events (use it after updating from an older version).
 - tcal does **not** use its own Git (auto-commit, sync, history) any more: your vault sync is the backup. Audio
   recordings stay in `TCAL/audio/`, which `TCAL/.gitignore` keeps out of Git; remove that line if you want them synced.
 - `tcal vault /path` on an existing installation offers to move your data into `TCAL/` and to sort the old notes into the

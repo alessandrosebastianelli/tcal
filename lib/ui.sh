@@ -18,7 +18,7 @@ run() {
   ( trap 'exit 99' INT; IN_ACTION=1; "$@" )
   local rc=$?
   trap 'exit 130' INT
-  auto_commit
+  vault_organize; auto_commit
   [ $rc -eq 99 ] || pause
 }
 prompt() { mouse_off; tput cnorm 2>/dev/null; REPLY=""; read_line "$1 (Esc: back): " || return 1; REPLY="$LINE"; }

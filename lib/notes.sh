@@ -88,5 +88,5 @@ note_cmd() {
 }
 search() {
   [ -n "$1" ] || { echo "Nothing to search."; return 1; }
-  note_roots; grep -rniI --include='*.md' -F -- "$1" "$DATA/events" "${NROOTS[@]}" | sed "s|^$DATA/||" || echo "No matches (encrypted notes are not searched)."
+  note_roots; grep -rniI --include='*.md' -F -- "$1" "${EVROOTS[@]}" "${NROOTS[@]}" 2>/dev/null | sed "s|^$DATA/||" || echo "No matches (encrypted notes are not searched)."
 }

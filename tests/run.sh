@@ -160,16 +160,37 @@ printf 'Weekly sync\nwork\n5\nn\n' | vt note new >/dev/null 2>&1
 VN=$(ls "$T"/vault/TCAL/WORK/meeting-notes/*_weekly-sync.md 2>/dev/null | head -n1)
 check "vault note by calendar and template" "meeting-notes" "$VN"
 check "vault tags" "#tcal #tcal/work #tcal/work/meeting-notes" "$(cat "$VN" 2>/dev/null)"
-check "note links its hub" "Up: [[TCAL/WORK/meeting-notes/meeting-notes|meeting-notes]]" "$(cat "$VN" 2>/dev/null)"
-check "hub lists the note" "[[$(basename "${VN%.md}")]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/meeting-notes.md" 2>/dev/null)"
-check "calendar hub links the folder" "[[TCAL/WORK/meeting-notes/meeting-notes|meeting-notes]]" "$(cat "$T/vault/TCAL/WORK/WORK.md" 2>/dev/null)"
-check "folder hub links up" "Up: [[TCAL/WORK/WORK|WORK]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/meeting-notes.md" 2>/dev/null)"
+check "note links its hub" "Up: [[TCAL/WORK/meeting-notes/WORK-meeting-notes|WORK-meeting-notes]]" "$(cat "$VN" 2>/dev/null)"
+check "hub lists the note" "[[$(basename "${VN%.md}")]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/WORK-meeting-notes.md" 2>/dev/null)"
+check "calendar hub links the folder" "[[TCAL/WORK/meeting-notes/WORK-meeting-notes|WORK-meeting-notes]]" "$(cat "$T/vault/TCAL/WORK/WORK.md" 2>/dev/null)"
+check "folder hub links up" "Up: [[TCAL/WORK/WORK|WORK]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/WORK-meeting-notes.md" 2>/dev/null)"
 check "top hub links calendar" "[[TCAL/WORK/WORK|WORK]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
 check "search finds vault notes" "Agenda" "$(vt search Agenda)"
 vt note quick "vault quick" >/dev/null
 check "quick note goes to INBOX" "vault quick" "$(cat "$T"/vault/TCAL/INBOX/quick/*_quick.md 2>/dev/null)"
 [ ! -d "$T/vault/TCAL/.git" ] && echo "ok   vault has no own git" || { echo "FAIL vault has no own git"; FAIL=1; }
 check "sync explains vault mode" "Vault mode" "$(vt sync 2>&1)"
+# events in the vault: calendar/events/year/month/day, tags, hubs at every level, moved when the calendar changes
+echo | vt add "Vault ev" 2099-03-02 10:00 11:00 work >/dev/null 2>&1
+VE="$T/vault/TCAL/WORK/events/2099/03/02/2099-03-02_100000_vault-ev.md"
+check "event in calendar/year/month/day" "Vault ev" "$(cat "$VE" 2>/dev/null)"
+check "event tags" "#tcal #tcal/work #tcal/work/events" "$(cat "$VE" 2>/dev/null)"
+check "event links its day hub" "Up: [[TCAL/WORK/events/2099/03/02/WORK-events-2099-03-02|WORK-events-2099-03-02]]" "$(cat "$VE" 2>/dev/null)"
+check "day hub lists the event" "[[2099-03-02_100000_vault-ev]]" "$(cat "$T/vault/TCAL/WORK/events/2099/03/02/WORK-events-2099-03-02.md" 2>/dev/null)"
+check "month hub links the day" "[[TCAL/WORK/events/2099/03/02/WORK-events-2099-03-02|WORK-events-2099-03-02]]" "$(cat "$T/vault/TCAL/WORK/events/2099/03/WORK-events-2099-03.md" 2>/dev/null)"
+check "calendar hub links events hub" "WORK-events" "$(cat "$T/vault/TCAL/WORK/WORK.md" 2>/dev/null)"
+check "events found in the vault" "Vault ev" "$(vt list 2099-03-02)"
+echo | vt add "Mover" 2099-03-03 09:00 10:00 personal >/dev/null 2>&1
+MV=$(ls "$T"/vault/TCAL/PERSONAL/events/2099/03/03/*mover.md 2>/dev/null | head -n1)
+check "event of another calendar" "Mover" "$(cat "$MV" 2>/dev/null)"
+sed -i 's/^category: personal/category: family/' "$MV"
+vt list 2099-03-03 >/dev/null 2>&1
+check "event moves with its calendar" "Mover" "$(cat "$T"/vault/TCAL/FAMILY/events/2099/03/03/*mover.md 2>/dev/null)"
+check "old calendar tags replaced" "#tcal/family/events" "$(cat "$T"/vault/TCAL/FAMILY/events/2099/03/03/*mover.md 2>/dev/null)"
+refute "no events folder at the top" "events" "$(ls "$T/vault/TCAL" | tr '\n' ' ' | sed 's/WORK.*//')"
+vt vault rebuild >/dev/null 2>&1
+check "rebuild keeps the links" "Up: [[TCAL/WORK/events/2099/03/02/WORK-events-2099-03-02|WORK-events-2099-03-02]]" "$(cat "$VE" 2>/dev/null)"
+[ "$(grep -c '^#tcal ' "$VE")" = 1 ] && echo "ok   rebuild does not duplicate tags" || { echo "FAIL rebuild duplicates tags"; FAIL=1; }
 check "calendar folders exist at once" "title: PERSONAL" "$(cat "$T/vault/TCAL/PERSONAL/PERSONAL.md" 2>/dev/null)"
 check "top hub lists every calendar" "[[TCAL/FAMILY/FAMILY|FAMILY]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
 printf 'a\nclients\n35\n' | vt categories >/dev/null 2>&1
@@ -185,7 +206,7 @@ echo | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal add "Mig ev" 2099-
 printf 'Old note\nwork\n5\nn\n' | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal note new >/dev/null 2>&1
 echo y | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal vault "$T/vault2" >/dev/null 2>&1
 check "migrated config" "VAULT_DIR" "$(cat "$T/oconf")"
-check "migrated event" "Mig ev" "$(cat "$T"/vault2/TCAL/events/2099/*.md 2>/dev/null)"
+check "migrated event" "Mig ev" "$(cat "$T"/vault2/TCAL/WORK/events/2099/04/01/*.md 2>/dev/null)"
 check "migrated note" "Old note" "$(cat "$T"/vault2/TCAL/WORK/notes/*_old-note.md 2>/dev/null)"
 MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
 check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"

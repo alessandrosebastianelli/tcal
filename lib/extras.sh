@@ -134,7 +134,7 @@ event_duplicate() {
   local src="$PICK" d s p
   ask d "New date" "$(add_days "$(field "$src" date)" 7)"; valid_date "$d" || { echo "Invalid date."; return 1; }
   s=$(field "$src" start); conflicts "$d" "$s" "$(field "$src" end)"
-  p=$(event_path "$d" "$s" "$(field "$src" title)"); cp "$src" "$p"
+  p=$(event_path "$d" "$s" "$(field "$src" title)" "$(field "$src" category)"); cp "$src" "$p"; vault_strip "$p"
   set_field "$p" date "$d"; set_field "$p" note ""; echo "Created: ${p#$DATA/}"
 }
 

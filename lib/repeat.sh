@@ -40,7 +40,7 @@ make_series() {
   id="$(date +%s)-$RANDOM"; s=$(field "$src" start); t=$(field "$src" title)
   add_field "$src" series "$id"
   while IFS= read -r d; do
-    p=$(event_path "$d" "$s" "$t"); cp "$src" "$p"; set_field "$p" date "$d"; set_field "$p" note ""; n=$((n+1))
+    p=$(event_path "$d" "$s" "$t" "$(field "$src" category)"); cp "$src" "$p"; vault_strip "$p"; set_field "$p" date "$d"; set_field "$p" note ""; n=$((n+1))
   done < <(occurrences "$(field "$src" date)" "$2" "$3" "$4")
   echo "Series created: $((n+1)) events."
 }
@@ -48,5 +48,5 @@ add_field() { V="$3" awk -v k="$2" '/^---$/{n++; if(n==2)print k": "ENVIRON["V"]
 # series_from FILE -> this occurrence and all following ones
 series_from() {
   local id d f; id=$(field "$1" series); d=$(field "$1" date)
-  grep -lxF "series: $id" "$DATA"/events/*/*.md 2>/dev/null | while IFS= read -r f; do [[ "$(field "$f" date)" < "$d" ]] || echo "$f"; done
+  ev_grep -lxF "series: $id" | while IFS= read -r f; do [[ "$(field "$f" date)" < "$d" ]] || echo "$f"; done
 }

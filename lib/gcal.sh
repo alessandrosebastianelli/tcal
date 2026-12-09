@@ -140,8 +140,13 @@ gcal_want() {
   [[ "$2" < "$GWS_D" || "$2" > "$GWE_D" ]] && return 0
   printf '%s\037%s\037%s\037%s\037%s\037%s\n' "$1" "$2" "$3" "$4" "${5//$'\t'/ }" "$6" >> "$W/want"
 }
-gcal_path() { # DATE START TITLE
+# Every event imported from GNOME/Google calendars.
+gcal_files() {
+  if vault_on; then find "$DATA" -path "$DATA/*/events/gcal/*" -name '*.md' 2>/dev/null; else ls "$DATA"/events/gcal/*.md 2>/dev/null; fi
+}
+gcal_path() { # DATE START TITLE [CATEGORY]
   local dir="$DATA/events/gcal" base n=1 p
+  vault_on && dir="$DATA/$(vault_cat_dir "${4:-inbox}")/events/gcal"
   mkdir -p "$dir"; base="$dir/$1_${2//:/}_$(slug "$3")"; p="$base.md"
   while [ -e "$p" ]; do n=$((n+1)); p="$base-$n.md"; done
   echo "$p"
@@ -166,7 +171,7 @@ gcal_one() {
     else gcal_want "$src:$uid" "$GD" "$GS" "$GE" "$title" "$loc"; fi
   done < "$W/rows"
   # events already imported from this calendar
-  for p in "$DATA"/events/gcal/*.md; do [ -f "$p" ] && grep -qxF "src: $src" "$p" && files[${#files[@]}]="$p"; done
+  while IFS= read -r p; do [ -f "$p" ] && grep -qxF "src: $src" "$p" && files[${#files[@]}]="$p"; done < <(gcal_files)
   [ ${#files[@]} -gt 0 ] && awk '
     FNR==1{n=0} /^---$/{n++; if(n==2)printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\n",u,FILENAME,d,s,e,t,l; if(n==2){u=d=s=e=t=l=""} next}
     n==1{v=$0;sub(/^[^:]*: */,"",v)
@@ -179,12 +184,12 @@ gcal_one() {
     END{for(k in ex){if(!(k in seen)){split(ex[k],a,"\037"); if(a[3]>=ws&&a[3]<=we)printf "DEL\037%s\n",a[2]}}}' "$W/exist" "$W/want" > "$W/acts"
   while IFS=$'\037' read -r act a b c d e f; do
     case "$act" in
-      NEW) p=$(gcal_path "$b" "$c" "$e")
+      NEW) p=$(gcal_path "$b" "$c" "$e" "$cat")
            { printf -- '---\ntitle: %s\ndate: %s\nstart: %s\nend: %s\ncategory: %s\nremind: %s\nnote:\n' "$e" "$b" "$c" "$d" "$cat" "$REMIND_DEFAULT"
              [ -n "$f" ] && printf 'location: %s\n' "$f"
              printf 'uid: %s\nsrc: %s\n---\n' "$a" "$src"; } > "$p"; GNEW=$((GNEW+1)) ;;
       UPD) set_field "$a" title "$e"; set_field "$a" date "$b"; set_field "$a" start "$c"; set_field "$a" end "$d"; form_set "$a" location "$f"
-           p=$(gcal_path "$b" "$c" "$e"); case "${a##*/}" in "${b}_${c//:/}_"*) ;; *) mv "$a" "$p" ;; esac; GUPD=$((GUPD+1)) ;;
+           p=$(gcal_path "$b" "$c" "$e" "$cat"); case "${a##*/}" in "${b}_${c//:/}_"*) ;; *) mv "$a" "$p" ;; esac; GUPD=$((GUPD+1)) ;;
       DEL) trash_put "$a"; GDEL=$((GDEL+1)) ;;
     esac
   done < "$W/acts"
@@ -200,7 +205,7 @@ gcal_sync() {
   fi
   to_jd "$(today)"; GWS=$((JD-GCAL_PAST_DAYS)); GWE=$((JD+GCAL_FUTURE_DAYS)); from_jd $GWS; GWS_D=$D; from_jd $GWE; GWE_D=$D
   GNEW=0; GUPD=0; GDEL=0
-  mkdir -p "$DATA/events/gcal" "$DATA/.state"
+  vault_on || mkdir -p "$DATA/events/gcal"; mkdir -p "$DATA/.state"
   IFS=';'; set -f; local list=($GCAL_MAP); set +f; IFS="$OLDIFS"
   for entry in "${list[@]}"; do
     id=${entry%%=*}; cat=${entry#*=}

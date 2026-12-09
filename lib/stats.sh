@@ -13,7 +13,7 @@ count_tasks() { nfind -type f -name '*.md' -exec grep -h "^- \[$1\] ." {} + 2>/d
 count_notes() { nfind -type f \( -name "*_*.md" -o -name "*_*.md.gpg" \) | wc -l | tr -d ' '; }
 stats_line() {
   printf '\033[38;5;103mevents \033[38;5;111m%s\033[38;5;103m | today \033[38;5;215m%s\033[38;5;103m | notes \033[38;5;114m%s\033[38;5;103m | open tasks \033[38;5;211m%s\033[0m\n' \
-    "$(count_files "$DATA/events" '*.md')" "$(event_files "$(today)" | wc -l | tr -d ' ')" "$(count_notes)" "$(count_tasks ' ')"
+    "$(event_files | wc -l | tr -d ' ')" "$(event_files "$(today)" | wc -l | tr -d ' ')" "$(count_notes)" "$(count_tasks ' ')"
 }
 bar() { # LABEL VALUE MAX COLOR
   local n=0 s=""

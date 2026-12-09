@@ -21,7 +21,7 @@ import_ics() { # [FILE] [CATEGORY]
   # one line per event: uid, title, start, start zone, end, end zone, rrule (separated by \037)
   while IFS=$'\037' read -r uid title sv sz ev ez rr; do
     [ -n "$sv" ] || continue
-    [ -n "$uid" ] && grep -qxF "uid: $uid" "$DATA"/events/*/*.md 2>/dev/null && { skip=$((skip+1)); continue; }
+    [ -n "$uid" ] && ev_grep -qxF "uid: $uid" && { skip=$((skip+1)); continue; }
     if [ ${#sv} -eq 8 ]; then d="${sv:0:4}-${sv:4:2}-${sv:6:2}"; s=00:00:00; e=23:59:59
     else
       a=$(ics_local "$sv" "$sz"); d=${a% *}; s=${a#* }
@@ -30,7 +30,7 @@ import_ics() { # [FILE] [CATEGORY]
     valid_date "$d" || continue
     [[ "$e" > "$s" ]] || e=23:59:59
     [ -n "$rr" ] && rec=$((rec+1))
-    p=$(event_path "$d" "$s" "${title:-Imported event}")
+    p=$(event_path "$d" "$s" "${title:-Imported event}" "$cat")
     printf -- '---\ntitle: %s\ndate: %s\nstart: %s\nend: %s\ncategory: %s\nremind: %s\nnote:\nuid: %s\n---\n' "${title:-Imported event}" "$d" "$s" "$e" "$cat" "$REMIND_DEFAULT" "$uid" > "$p"
     n=$((n+1))
   done < <(tr -d '\r' < "$file" | awk '/^[ \t]/{buf=buf substr($0,2);next} {if(NR>1)print buf; buf=$0} END{print buf}' | awk '
@@ -50,13 +50,13 @@ import_ics() { # [FILE] [CATEGORY]
 marks_page() { # SYMBOL [NAME]
   local sym="$1" name="${2:-}" files
   if [ -z "$name" ]; then
-    note_roots; find "${NROOTS[@]}" "$DATA/events" -name '*.md' -exec cat {} + 2>/dev/null | tr ' (,\t' '\n\n\n\n' | grep -E "^$sym[A-Za-z][A-Za-z0-9_-]*" | sed -E "s/^($sym[A-Za-z0-9_-]+).*/\1/" | sort | uniq -c | sort -rn
+    note_roots; find "${NROOTS[@]}" "${EVROOTS[@]}" -name '*.md' -exec cat {} + 2>/dev/null | tr ' (,\t' '\n\n\n\n' | grep -E "^$sym[A-Za-z][A-Za-z0-9_-]*" | sed -E "s/^($sym[A-Za-z0-9_-]+).*/\1/" | sort | uniq -c | sort -rn
     [ -t 0 ] || return 0
     ask name "Name to open (without $sym, empty to go back)" ""
     [ -n "$name" ] || return 0
   fi
   name=$(printf '%s' "${name#$sym}" | tr -cd 'A-Za-z0-9_-')
-  note_roots; grep -rnE --include='*.md' "(^|[ (,])$sym$name($|[^A-Za-z0-9_-])" "${NROOTS[@]}" "$DATA/events" | sed "s|^$DATA/||" || echo "Nothing found."
+  note_roots; grep -rnE --include='*.md' "(^|[ (,])$sym$name($|[^A-Za-z0-9_-])" "${NROOTS[@]}" "${EVROOTS[@]}" 2>/dev/null | sed "s|^$DATA/||" || echo "Nothing found."
 }
 people_menu() { marks_page @ "${1:-}"; }
 tags_menu() { marks_page '#' "${1:-}"; }

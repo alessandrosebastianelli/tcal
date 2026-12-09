@@ -119,7 +119,7 @@ event_form() {
       V[2]=$st; V[3]=$en; mouse_off; clear
       conflicts "${V[1]}" "$st" "$en" "$file"
       if [ -z "$file" ]; then
-        file=$(event_path "${V[1]}" "$st" "${V[0]}")
+        file=$(event_path "${V[1]}" "$st" "${V[0]}" "${V[4]}")
         printf -- '---\ntitle: %s\ndate: %s\nstart: %s\nend: %s\ncategory: %s\nremind: %s\nnote:\n---\n' "${V[@]:0:6}" > "$file"
         for i in 6 7 8; do form_set "$file" ${F_KEY[$i]} "${V[$i]}"; done
         echo "Saved: ${V[0]}"; make_series "$file" "${V[10]}" "${V[11]}" "${V[12]}"; form_note "$file" "${V[9]}"
@@ -134,7 +134,7 @@ event_form() {
 # Keep the file name in line with date and start time.
 rename_event() {
   local d s; d=$(field "$1" date); s=$(field "$1" start)
-  case "${1##*/}" in "${d}_${s//:/}_"*) RENAMED="$1" ;; *) RENAMED=$(event_path "$d" "$s" "$(field "$1" title)"); mv "$1" "$RENAMED" ;; esac
+  case "${1##*/}" in "${d}_${s//:/}_"*) RENAMED="$1" ;; *) RENAMED=$(event_path "$d" "$s" "$(field "$1" title)" "$(field "$1" category)"); mv "$1" "$RENAMED" ;; esac
 }
 # --- Move and resize blocks in the grid -----------------------------------
 select_next() { # cycle through the events of the selected day

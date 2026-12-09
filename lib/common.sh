@@ -101,16 +101,17 @@ choose() {
   PICK="${!n}"
 }
 init_data() {
-  mkdir -p "$DATA/events" "$DATA/audio" "$DATA/templates" "$DATA/.state"
-  if vault_on; then mkdir -p "$DATA/INBOX"; else mkdir -p "$DATA/notes"; fi
+  mkdir -p "$DATA/audio" "$DATA/templates" "$DATA/.state"
+  if vault_on; then mkdir -p "$DATA/INBOX"; else mkdir -p "$DATA/events" "$DATA/notes"; fi
   [ -f "$DATA/categories" ] || printf '%s\n' 'work|34' 'professional|35' 'personal|32' 'family|33' > "$DATA/categories"
   [ -f "$DATA/.gitignore" ] || printf '%s\n' 'audio/' '.state/' '*.wav' > "$DATA/.gitignore"
   grep -qxF '.trash/' "$DATA/.gitignore" || echo '.trash/' >> "$DATA/.gitignore"
   grep -qxF 'events/gcal/' "$DATA/.gitignore" || echo 'events/gcal/' >> "$DATA/.gitignore"
+  vault_on && { grep -qxF '*/events/gcal/' "$DATA/.gitignore" || echo '*/events/gcal/' >> "$DATA/.gitignore"; }
   trash_purge
   theme_categories
   vault_on || migrate_notes
-  vault_sync_calendars
+  vault_sync_calendars; vault_organize
   local t
   for t in "$TCAL_HOME"/templates/*.md; do
     [ -f "$DATA/templates/${t##*/}" ] || cp "$t" "$DATA/templates/"

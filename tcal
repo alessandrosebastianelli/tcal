@@ -111,5 +111,5 @@ case "$cmd" in
   *) usage; exit 1 ;;
 esac
 rc=$?
-case "$cmd" in ui|remind-check|agenda|sync|help|-h|--help) ;; *) auto_commit ;; esac
+case "$cmd" in ui|remind-check|agenda|sync|help|-h|--help) ;; *) vault_organize; auto_commit ;; esac
 exit $rc
