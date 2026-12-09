@@ -23,7 +23,7 @@ pick_mic() {
   [ ${#DEVS[@]} -gt 0 ] || { echo "No microphone found."; return 1; }
   echo "Microphone (your voice):"
   for i in "${!DEVS[@]}"; do [ "${DEVS[$i]}" = "${MIC_LAST:-}" ] && def=$((i+1)); echo "  $((i+1))) ${DEVS[$i]}"; done
-  printf 'Choose [%s]: ' "$def"; read -r c; c=${c:-$def}
+  printf 'Choose [%s]: ' "$def"; read -r c; c=${c//[$'\r\n ']/}; c=${c:-$def}
   case "$c" in ''|*[!0-9]*) echo "Invalid choice."; return 1 ;; esac
   [ "$c" -ge 1 ] && [ "$c" -le ${#DEVS[@]} ] || { echo "Invalid choice."; return 1; }
   MIC_NOW="${DEVS[$((c-1))]}"; set_conf MIC_LAST "$MIC_NOW"
@@ -39,13 +39,14 @@ pick_sys() {
   echo "Other participants (what you hear in the headphones):"
   echo "  0) none: record only my microphone"
   for i in "${!DEVS[@]}"; do [ "${DEVS[$i]}" = "${SYS_LAST:-}" ] && def=$((i+1)); echo "  $((i+1))) ${DEVS[$i]}"; done
-  printf 'Choose [%s]: ' "$def"; read -r c; c=${c:-$def}
+  printf 'Choose [%s]: ' "$def"; read -r c; c=${c//[$'\r\n ']/}; c=${c:-$def}
   case "$c" in ''|*[!0-9]*) echo "Invalid choice."; return 1 ;; esac
   [ "$c" -le ${#DEVS[@]} ] || { echo "Invalid choice."; return 1; }
   if [ "$c" = 0 ]; then SYS_NOW=""; set_conf SYS_LAST ""
   else SYS_NOW="${DEVS[$((c-1))]}"; set_conf SYS_LAST "$SYS_NOW"
-    [ "$SYS_NOW" = "$MIC_NOW" ] && { echo "That is the microphone: choose another device or none."; SYS_NOW=""; return 1; }
+    [ "$SYS_NOW" != "$MIC_NOW" ] || { echo "That is the microphone: choose another device or none."; SYS_NOW=""; return 1; }
   fi
+  return 0
 }
 record() {
   local k
