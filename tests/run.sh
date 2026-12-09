@@ -157,17 +157,20 @@ check "temp files removed" "ctl:0" "$AT"
 printf 'VAULT_DIR=%s\nEDITOR_CMD=true\n' "$T/vault" > "$T/vconf"
 vt() { env -u TCAL_DATA TCAL_CONFIG="$T/vconf" "$BASH" ./tcal "$@"; }
 printf 'Weekly sync\nwork\n5\nn\n' | vt note new >/dev/null 2>&1
-VN=$(ls "$T"/vault/TCAL/WORK/meeting-notes/*_weekly-sync.md 2>/dev/null | head -n1)
+VN=$(find "$T"/vault/TCAL/WORK/meeting-notes -name "*_weekly-sync.md" 2>/dev/null | head -n1)
+VD=${VN%/*}; VDATE=$(basename "$VN"); VDATE=${VDATE:0:10}
 check "vault note by calendar and template" "meeting-notes" "$VN"
+check "note in year/month/day" "meeting-notes/${VDATE:0:4}/${VDATE:5:2}/${VDATE:8:2}/" "$VN"
 check "vault tags" "#tcal #tcal/work #tcal/work/meeting-notes" "$(cat "$VN" 2>/dev/null)"
-check "note links its hub" "Up: [[TCAL/WORK/meeting-notes/WORK-meeting-notes|WORK-meeting-notes]]" "$(cat "$VN" 2>/dev/null)"
-check "hub lists the note" "[[$(basename "${VN%.md}")]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/WORK-meeting-notes.md" 2>/dev/null)"
+check "note links its day hub" "Up: [[TCAL/WORK/meeting-notes/${VDATE:0:4}/${VDATE:5:2}/${VDATE:8:2}/WORK-meeting-notes-${VDATE:0:4}-${VDATE:5:2}-${VDATE:8:2}|WORK-meeting-notes-${VDATE:0:4}-${VDATE:5:2}-${VDATE:8:2}]]" "$(cat "$VN" 2>/dev/null)"
+check "day hub lists the note" "[[$(basename "${VN%.md}")]]" "$(cat "$VD/WORK-meeting-notes-${VDATE:0:4}-${VDATE:5:2}-${VDATE:8:2}.md" 2>/dev/null)"
+check "year hub links the month" "WORK-meeting-notes-${VDATE:0:4}-${VDATE:5:2}" "$(cat "$T/vault/TCAL/WORK/meeting-notes/${VDATE:0:4}/WORK-meeting-notes-${VDATE:0:4}.md" 2>/dev/null)"
 check "calendar hub links the folder" "[[TCAL/WORK/meeting-notes/WORK-meeting-notes|WORK-meeting-notes]]" "$(cat "$T/vault/TCAL/WORK/WORK.md" 2>/dev/null)"
 check "folder hub links up" "Up: [[TCAL/WORK/WORK|WORK]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/WORK-meeting-notes.md" 2>/dev/null)"
 check "top hub links calendar" "[[TCAL/WORK/WORK|WORK]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
 check "search finds vault notes" "Agenda" "$(vt search Agenda)"
 vt note quick "vault quick" >/dev/null
-check "quick note goes to INBOX" "vault quick" "$(cat "$T"/vault/TCAL/INBOX/quick/*_quick.md 2>/dev/null)"
+check "quick note goes to INBOX" "vault quick" "$(find "$T"/vault/TCAL/INBOX/quick -name "*_quick.md" -exec cat {} + 2>/dev/null)"
 [ ! -d "$T/vault/TCAL/.git" ] && echo "ok   vault has no own git" || { echo "FAIL vault has no own git"; FAIL=1; }
 check "sync explains vault mode" "Vault mode" "$(vt sync 2>&1)"
 # events in the vault: calendar/events/year/month/day, tags, hubs at every level, moved when the calendar changes
@@ -187,10 +190,27 @@ sed -i 's/^category: personal/category: family/' "$MV"
 vt list 2099-03-03 >/dev/null 2>&1
 check "event moves with its calendar" "Mover" "$(cat "$T"/vault/TCAL/FAMILY/events/2099/03/03/*mover.md 2>/dev/null)"
 check "old calendar tags replaced" "#tcal/family/events" "$(cat "$T"/vault/TCAL/FAMILY/events/2099/03/03/*mover.md 2>/dev/null)"
+[ ! -e "$T/vault/TCAL/PERSONAL/events/2099/03/03" ] && echo "ok   emptied day folder and hub removed" || { echo "FAIL emptied day folder removed"; FAIL=1; }
+refute "parent hub forgets the removed day" "WORK-events-2099-03-03" "$(cat "$T/vault/TCAL/PERSONAL/events/2099/03/PERSONAL-events-2099-03.md" 2>/dev/null)"
+# an event linked to a note follows it when the note moves
+echo | vt add "Linker" 2097-01-02 10:00 11:00 work >/dev/null 2>&1
+LE=$(find "$T/vault/TCAL/WORK/events/2097" -name '*linker.md' | head -n1)
+sed -i "s|^note:.*|note: WORK/meeting-notes/2097-01-02_linked.md|" "$LE"
+LN="$T/vault/TCAL/WORK/meeting-notes/2097-01-02_linked.md"
+printf -- '---\ntitle: Linked\ndate: 2097-01-02\ncategory: work\n---\n\nx\n' > "$LN"
+vt list 2097-01-02 >/dev/null 2>&1
+check "event note link follows the moved note" "note: WORK/meeting-notes/2097/01/02/2097-01-02_linked.md" "$(cat "$LE" 2>/dev/null)"
 refute "no events folder at the top" "events" "$(ls "$T/vault/TCAL" | tr '\n' ' ' | sed 's/WORK.*//')"
 vt vault rebuild >/dev/null 2>&1
 check "rebuild keeps the links" "Up: [[TCAL/WORK/events/2099/03/02/WORK-events-2099-03-02|WORK-events-2099-03-02]]" "$(cat "$VE" 2>/dev/null)"
 [ "$(grep -c '^#tcal ' "$VE")" = 1 ] && echo "ok   rebuild does not duplicate tags" || { echo "FAIL rebuild duplicates tags"; FAIL=1; }
+# a note out of place goes back to calendar/kind/year/month/day and the event link follows
+MISPL="$T/vault/TCAL/WORK/meeting-notes/2098-05-06_misplaced.md"
+printf -- '---\ntitle: Misplaced\ndate: 2098-05-06\ncategory: work\n---\n\nbody\n' > "$MISPL"
+vt list 2098-05-06 >/dev/null 2>&1
+check "misplaced note moved" "Misplaced" "$(cat "$T"/vault/TCAL/WORK/meeting-notes/2098/05/06/2098-05-06_misplaced.md 2>/dev/null)"
+check "moved note tagged" "#tcal/work/meeting-notes" "$(cat "$T"/vault/TCAL/WORK/meeting-notes/2098/05/06/2098-05-06_misplaced.md 2>/dev/null)"
+[ ! -e "$MISPL" ] && echo "ok   old note path empty" || { echo "FAIL old note path empty"; FAIL=1; }
 check "calendar folders exist at once" "title: PERSONAL" "$(cat "$T/vault/TCAL/PERSONAL/PERSONAL.md" 2>/dev/null)"
 check "top hub lists every calendar" "[[TCAL/FAMILY/FAMILY|FAMILY]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
 printf 'a\nclients\n35\n' | vt categories >/dev/null 2>&1
@@ -207,7 +227,7 @@ printf 'Old note\nwork\n5\nn\n' | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH
 echo y | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal vault "$T/vault2" >/dev/null 2>&1
 check "migrated config" "VAULT_DIR" "$(cat "$T/oconf")"
 check "migrated event" "Mig ev" "$(cat "$T"/vault2/TCAL/WORK/events/2099/04/01/*.md 2>/dev/null)"
-check "migrated note" "Old note" "$(cat "$T"/vault2/TCAL/WORK/notes/*_old-note.md 2>/dev/null)"
+check "migrated note" "Old note" "$(find "$T"/vault2/TCAL/WORK/notes -name "*_old-note.md" -exec cat {} + 2>/dev/null)"
 MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
 check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"
 check "mix has transcript" "Me: hello team" "$(cat "$TCAL_DATA/$MIXNOTE")"

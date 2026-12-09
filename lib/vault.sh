@@ -1,5 +1,5 @@
 # Obsidian vault mode. With VAULT_DIR set, the data folder is VAULT_DIR/TCAL and everything is sorted by calendar:
-#   TCAL/WORK/meeting-notes/DATE_title.md          notes, by template
+#   TCAL/WORK/meeting-notes/2026/12/09/DATE_title.md notes, by template, year, month and day
 #   TCAL/WORK/events/2026/12/09/DATE_TIME_title.md events, by year, month and day
 #   TCAL/WORK/events/gcal/...                      events imported from GNOME/Google (read only, no tags or hubs)
 # Every folder has a hub note named after its path (WORK, WORK-events, WORK-events-2026, WORK-events-2026-12, ...)
@@ -45,6 +45,10 @@ vault_kind_dir() { case "$1" in meeting) echo meeting-notes ;; ''|notes) echo no
 vault_event_dir() { # DATE CATEGORY
   echo "$DATA/$(vault_cat_dir "${2:-}")/events/${1:0:4}/${1:5:2}/${1:8:2}"
 }
+# Folder of a note: CALENDAR/KIND/YYYY/MM/DD (KIND is the template: meeting-notes, notes, recordings, quick...).
+vault_note_dir() { # DATE CATEGORY KIND
+  echo "$DATA/$(vault_cat_dir "${2:-}")/$(vault_kind_dir "${3:-notes}")/${1:0:4}/${1:5:2}/${1:8:2}"
+}
 # Hub notes: the name of a folder's hub is the folder name for a calendar, the parent's hub name + "-" + folder below.
 vault_hub_name() { # DIR
   local d="$1" p
@@ -76,32 +80,38 @@ vault_decorate() { # FILE TAGS UP
   grep -q '^#tcal ' "$1" && return 0
   awk -v t="$2" -v u="$3" 'n<2&&/^---$/{n++; print; if(n==2){print ""; print t; print u}; next} {print}' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
-# vault_register NOTE CATEGORY: tags, link to the hub of its template folder, hubs up the tree.
+# Hubs from the top down to the folder of FILE: calendar > kind > year > month > day, each linked to the one above.
+vault_chain() { # FILE
+  local d="${1%/*}" rel cur prev comp
+  rel="${d#$DATA/}"; [ "$rel" != "$d" ] || return 1
+  vault_hub "$DATA"; cur="$DATA"
+  while [ -n "$rel" ]; do
+    comp=${rel%%/*}; prev="$cur"; cur="$cur/$comp"; vault_hub "$cur" "$prev"
+    case "$rel" in */*) rel=${rel#*/} ;; *) rel="" ;; esac
+  done
+  return 0
+}
+# vault_register FILE CATEGORY: tags, "Up:" link and hubs for a note or an event (its folder is CALENDAR/KIND/...).
 vault_register() {
   vault_on || return 0
-  local f="$1" cat kinddir catdir kind base
+  local f="$1" cat rel r2 kind base
   case "$f" in *.gpg) return 0 ;; esac
   [ -f "$f" ] || return 0
-  kinddir="${f%/*}"; catdir="${kinddir%/*}"; cat=$(slug "${2:-uncategorized}"); kind="${kinddir##*/}"
-  vault_hub "$DATA"; vault_hub "$catdir" "$DATA"; vault_hub "$kinddir" "$catdir"
+  rel="${f#$DATA/}"; case "$rel" in */*/*) ;; *) return 0 ;; esac
+  r2="${rel#*/}"; kind="${r2%%/*}"; cat=$(slug "${2:-uncategorized}")
+  case "$rel" in */events/gcal/*) return 0 ;; esac
+  vault_chain "$f" || return 0
   base="${f##*/}"; base="${base%.md}"
-  vault_decorate "$f" "#tcal #tcal/$cat #tcal/$cat/$kind" "Up: $(vault_ref "$(vault_hub_file "$kinddir")")"
-  vault_add_link "$(vault_hub_file "$kinddir")" "[[$base]]"
+  vault_decorate "$f" "#tcal #tcal/$cat #tcal/$cat/$kind" "Up: $(vault_ref "$(vault_hub_file "${f%/*}")")"
+  vault_add_link "$(vault_hub_file "${f%/*}")" "[[$base]]"
 }
-# The same for an event, whose hubs go calendar > events > year > month > day.
 vault_register_event() { # EVENT_FILE
   vault_on || return 0
-  local f="$1" cat dd base catdir evdir
+  local f="$1" cat
   [ -f "$f" ] || return 0
   [ -n "$(field "$f" src)" ] && return 0
-  cat=$(field "$f" category); [ -n "$cat" ] || cat=uncategorized; cat=$(slug "$cat")
-  dd="${f%/*}"; catdir="$DATA/$(vault_cat_dir "$cat")"; evdir="$catdir/events"
-  case "$dd" in "$evdir"/*/*/*) ;; *) return 0 ;; esac
-  vault_hub "$DATA"; vault_hub "$catdir" "$DATA"; vault_hub "$evdir" "$catdir"
-  vault_hub "${dd%/*/*}" "$evdir"; vault_hub "${dd%/*}" "${dd%/*/*}"; vault_hub "$dd" "${dd%/*}"
-  base="${f##*/}"; base="${base%.md}"
-  vault_decorate "$f" "#tcal #tcal/$cat #tcal/$cat/events" "Up: $(vault_ref "$(vault_hub_file "$dd")")"
-  vault_add_link "$(vault_hub_file "$dd")" "[[$base]]"
+  cat=$(field "$f" category); [ -n "$cat" ] || cat=uncategorized
+  vault_register "$f" "$cat"
 }
 # One folder with its hub note for every calendar (category), so they exist before the first note.
 vault_sync_calendars() {
@@ -110,17 +120,19 @@ vault_sync_calendars() {
   vault_hub "$DATA"
   while IFS='|' read -r c n; do [ -n "$c" ] && vault_hub "$DATA/$(vault_cat_dir "$c")" "$DATA"; done < "$DATA/categories"
 }
-# Put every event in the folder of its calendar and day, and give new ones their tags and hubs.
-vault_organize() {
+# Put every event and note in the folder of its calendar and day (notes: calendar/kind/year/month/day).
+# MOVED counts what was moved; links "note:" in the events follow the notes.
+vault_move_all() {
   vault_on || return 0
-  local f exp base new n
+  MOVED=0
+  local f ex base new n d rel cat r2 kind stem ext old nrel ev v
   ev_roots
-  while IFS='|' read -r f exp; do
+  while IFS='|' read -r f ex; do
     [ -n "$f" ] || continue
-    base=${f##*/}; new="$exp/$base"; n=1
-    mkdir -p "$exp"
-    while [ -e "$new" ]; do n=$((n+1)); new="$exp/${base%.md}-$n.md"; done
-    mv "$f" "$new" && vault_strip "$new"
+    base=${f##*/}; new="$ex/$base"; n=1
+    mkdir -p "$ex"
+    while [ -e "$new" ]; do n=$((n+1)); new="$ex/${base%.md}-$n.md"; done
+    mv "$f" "$new" && { vault_strip "$new"; MOVED=$((MOVED+1)); }
   done < <(find "${EVROOTS[@]}" -type f -name "$EV_NAME" -exec awk -v data="$DATA" '
     function slugup(s){s=tolower(s); gsub(/[^a-z0-9]+/,"-",s); sub(/^-/,"",s); sub(/-$/,"",s); if(s=="")s="untitled"; return toupper(s)}
     FNR==1{n=0;c="";d="";src=""}
@@ -134,10 +146,57 @@ vault_organize() {
     } next}
     n==1{v=$0; sub(/^[^:]*: */,"",v); sub(/\r$/,"",v)
       if($0 ~ /^category:/)c=v; else if($0 ~ /^date:/)d=v; else if($0 ~ /^src:/)src=v}' {} + 2>/dev/null)
-  ev_roots
+  note_roots
+  local list=() k
+  while IFS= read -r f; do [ -n "$f" ] && list[${#list[@]}]="$f"; done < <(find "${NROOTS[@]}" -type f \( -name "$EV_NAME" -o -name "$EV_NAME.gpg" \) 2>/dev/null)
+  for ((k=0;k<${#list[@]};k++)); do
+    f="${list[$k]}"; base=${f##*/}; d=${base:0:10}
+    rel=${f#$DATA/}; cat=${rel%%/*}; r2=${rel#*/}; kind=${r2%%/*}
+    ex="$DATA/$cat/$kind/${d:0:4}/${d:5:2}/${d:8:2}"
+    [ "${f%/*}" = "$ex" ] && continue
+    stem=${base%.gpg}; stem=${stem%.md}; ext=${base#$stem}
+    mkdir -p "$ex"; new="$ex/$base"; n=1
+    while [ -e "$new" ]; do n=$((n+1)); new="$ex/$stem-$n$ext"; done
+    mv "$f" "$new" || continue
+    MOVED=$((MOVED+1)); nrel=${new#$DATA/}
+    case "$new" in *.gpg) ;; *) vault_strip "$new" ;; esac
+    ev_roots
+    while IFS= read -r ev; do
+      [ -n "$ev" ] || continue
+      v=$(field "$ev" note)
+      if [ "$v" = "$rel" ]; then set_field "$ev" note "$nrel"; else set_field "$ev" note "${nrel%.gpg}"; fi
+    done < <(grep -rlxF -e "note: $rel" -e "note: ${rel%.gpg}" "${EVROOTS[@]}" 2>/dev/null)
+  done
+  # recordings left flat in audio/ go to audio/YYYY/MM/DD
+  for f in "$DATA"/audio/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*; do
+    [ -f "$f" ] || continue
+    base=${f##*/}; ex=$(audio_dir "${base:0:10}"); mkdir -p "$ex"; [ -e "$ex/$base" ] || mv "$f" "$ex/$base"
+  done
+  return 0
+}
+# Delete the hubs, remove empty folders and give every event and note its tags, links and hubs again.
+vault_reindex() {
+  vault_on || return 0
+  local f
+  while IFS= read -r f; do rm -f "$f"; done < <(find "$DATA" -type f -name '*.md' ! -path "$DATA/templates/*" -exec grep -l '^tags: \[tcal, tcal/hub\]$' {} + 2>/dev/null)
+  ev_roots; note_roots
+  while IFS= read -r f; do vault_strip "$f"; done < <(find "${EVROOTS[@]}" "${NROOTS[@]}" -type f -name '*.md' ! -path '*/events/gcal/*' 2>/dev/null)
+  find "${EVROOTS[@]}" "${NROOTS[@]}" -mindepth 1 -type d -empty -delete 2>/dev/null
+  vault_sync_calendars
+  ev_roots; note_roots
+  while IFS= read -r f; do vault_register_event "$f"; done < <(find "${EVROOTS[@]}" -type f -name "$EV_NAME" ! -path '*/events/gcal/*' 2>/dev/null)
+  while IFS= read -r f; do vault_register "$f" "$(field "$f" category)"; done < <(find "${NROOTS[@]}" -type f -name "$EV_NAME" 2>/dev/null)
+  return 0
+}
+# Run after every command: move what is misplaced; rebuild the hubs only when something moved.
+vault_organize() {
+  vault_on || return 0
+  vault_move_all
+  if [ "${MOVED:-0}" -gt 0 ]; then vault_reindex; return 0; fi
+  local f
+  ev_roots; note_roots
   while IFS= read -r f; do [ -n "$f" ] && vault_register_event "$f"; done < <(find "${EVROOTS[@]}" -type f -name "$EV_NAME" ! -path '*/events/gcal/*' -exec grep -L '^#tcal ' {} + 2>/dev/null)
-  # tidy: empty folders left behind
-  find "${EVROOTS[@]}" -mindepth 1 -type d -empty -delete 2>/dev/null
+  while IFS= read -r f; do [ -n "$f" ] && vault_register "$f" "$(field "$f" category)"; done < <(find "${NROOTS[@]}" -type f -name "$EV_NAME" -exec grep -L '^#tcal ' {} + 2>/dev/null)
   return 0
 }
 # Remove the tags and the Up link that vault_decorate added.
@@ -153,14 +212,7 @@ vault_strip() { # FILE
 # Rebuild every hub, tag and link from scratch (after renaming a calendar, or to repair the vault).
 vault_rebuild() {
   vault_on || return 0
-  local f
-  while IFS= read -r f; do rm -f "$f"; done < <(find "$DATA" -type f -name '*.md' ! -path "$DATA/templates/*" -exec grep -l '^tags: \[tcal, tcal/hub\]$' {} + 2>/dev/null)
-  note_roots
-  while IFS= read -r f; do vault_strip "$f"; done < <(find "${EVROOTS[@]}" "${NROOTS[@]}" -type f -name '*.md' ! -path '*/events/gcal/*' 2>/dev/null)
-  vault_sync_calendars; vault_organize
-  note_roots
-  while IFS= read -r f; do vault_register "$f" "$(field "$f" category)"; done < <(find "${NROOTS[@]}" -type f -name '*.md' 2>/dev/null)
-  return 0
+  vault_sync_calendars; vault_move_all; vault_reindex
 }
 # Notes of the old layout (notes/DATE/CATEGORY/file) into the vault layout; links in events are updated.
 vault_migrate_notes() { # OLD_NOTES_DIR
@@ -169,7 +221,7 @@ vault_migrate_notes() { # OLD_NOTES_DIR
   while IFS= read -r f; do
     b=${f##*/}; case "$b" in *.md|*.md.gpg) ;; *) continue ;; esac
     case "$b" in *_quick.md*) c=inbox; kind=quick ;; *) c=$(field "${f%.gpg}" category 2>/dev/null); [ -n "$c" ] || c=$(basename "$(dirname "$f")"); kind=notes ;; esac
-    new="$DATA/$(vault_cat_dir "$c")/$(vault_kind_dir "$kind")/$b"
+    new="$(vault_note_dir "${b:0:10}" "$c" "$kind")/$b"
     mkdir -p "${new%/*}"; [ -e "$new" ] && continue
     mv "$f" "$new" || continue
     rel="notes/${f#$1/}"

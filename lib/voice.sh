@@ -133,6 +133,8 @@ M
   set_conf OLLAMA_MODEL "$sel"; echo "Summary model: $sel"
   ollama_ctx_model "$sel" >/dev/null
 }
+# Recordings: audio/ (in a vault: audio/YYYY/MM/DD).
+audio_dir() { if vault_on; then echo "$DATA/audio/${1:0:4}/${1:5:2}/${1:8:2}"; else echo "$DATA/audio"; fi; }
 process_audio() {
   have ffmpeg && have "$WHISPER_BIN" && [ -f "$WHISPER_MODEL" ] || { echo "ffmpeg, $WHISPER_BIN or model missing. Audio kept; run install.sh, then: tcal process FILE"; return 1; }
   local title LANG_A tmp i=0 f who orig="" en="" summary="" w secret=0 PASS=""
@@ -177,7 +179,8 @@ process_audio() {
   fi
   # Compress audio to Opus; remove the source only if it is our own recording.
   for f in "$@"; do
-    w="$DATA/audio/$(basename "${f%.*}").ogg"
+    local b; b=$(basename "${f%.*}"); case "${b:0:10}" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) b="$(today)_$b" ;; esac
+    mkdir -p "$(audio_dir "${b:0:10}")"; w="$(audio_dir "${b:0:10}")/$b.ogg"
     [ "$f" = "$w" ] && continue
     ffmpeg -nostdin -loglevel error -y -i "$f" -c:a libopus -b:a 24k "$w" || continue
     [ $secret = 1 ] && enc_to "$w" "$w.gpg" && rm -f "$w"
@@ -250,8 +253,8 @@ record_bg() {
   have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
   echo "Reminder: tell all participants that the meeting is being recorded."
   confirm "Do you have their consent / are you alone?" || return 1
-  mkdir -p "$DATA/audio"
-  start_capture "$DATA/audio/$(date +%Y-%m-%d_%H%M%S)"
+  mkdir -p "$(audio_dir "$(today)")"
+  start_capture "$(audio_dir "$(today)")/$(date +%Y-%m-%d_%H%M%S)"
 }
 # Stop the captures and make sure no ffmpeg keeps the microphone or the audio device busy.
 rec_stop() {

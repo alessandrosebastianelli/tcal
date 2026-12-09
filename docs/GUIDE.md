@@ -301,11 +301,12 @@ In this mode:
 - Everything lives in a mother folder `TCAL/` inside the vault: events, templates, categories and the notes.
 - Every calendar (category) has its folder and hub note from the start (`TCAL/WORK/WORK.md`...), and a new calendar gets
   its own as soon as you add it in the Categories menu; renaming a calendar renames the folder and fixes links and tags.
-- A note goes to `TCAL/<CALENDAR>/<template>/`, for example `TCAL/WORK/meeting-notes/2026-12-09_weekly-sync.md`.
+- A note goes to `TCAL/<CALENDAR>/<template>/YYYY/MM/DD/`, for example `TCAL/WORK/meeting-notes/2026/12/09/2026-12-09_weekly-sync.md`.
   The calendar is the category of the note (WORK, PERSONAL...); the folder is the template it was made from
   (the "meeting" template gives `meeting-notes`, a recording gives `recordings`, quick notes go to `INBOX/quick`).
+- The same rule holds for everything: events, notes, recordings (`TCAL/audio/2026/12/09/`) and quick notes (`INBOX/quick/2026/12/09/`). Whatever is out of place is moved back by tcal at the next command (the date in the file name or front matter decides), and the event links to moved notes are updated.
 - Every note starts with the tags `#tcal #tcal/work #tcal/work/meeting-notes` and an `Up:` link to its folder.
-- Every folder has a **hub note** named like the folder (`WORK/WORK.md`, `WORK/meeting-notes/WORK-meeting-notes.md`; below the calendar the name is prefixed with the parent's, so every hub is unique in the graph):
+- Every folder has a **hub note** named like the folder (`WORK/WORK.md`, `WORK/meeting-notes/WORK-meeting-notes.md`, then `...-2026`, `...-2026-12`, `...-2026-12-09`; below the calendar the name is prefixed with the parent's, so every hub is unique in the graph):
   it links the level above and lists what is inside, notes included, automatically. `TCAL/TCAL.md` is the top.
   Links are written with the full path (`[[TCAL/WORK/WORK|WORK]]`), so they stay unambiguous in a big vault.
 - Events live in the calendar too: `TCAL/WORK/events/2026/12/09/2026-12-09_100000_weekly-sync.md`, with the tags

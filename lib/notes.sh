@@ -1,5 +1,5 @@
 # Notes and minutes, created from Markdown templates.
-note_files() { nfind -type f \( -name '*.md' -o -name '*.md.gpg' \) | sort -r; }
+note_files() { if vault_on; then nfind -type f \( -name "$EV_NAME" -o -name "$EV_NAME.gpg" \) | sort -r; else nfind -type f \( -name '*.md' -o -name '*.md.gpg' \) | sort -r; fi; }
 note_pick() {
   local f; local a=()
   while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(note_files)
@@ -9,7 +9,7 @@ note_pick() {
 # Notes live in notes/DATE/CATEGORY/. note_path DATE TITLE CATEGORY
 note_path() { # DATE TITLE CATEGORY [KIND]
   local dir="$DATA/notes/$1/$(slug "${3:-uncategorized}")" base n=1 p
-  vault_on && dir="$DATA/$(vault_cat_dir "${3:-uncategorized}")/$(vault_kind_dir "${4:-notes}")"
+  vault_on && dir=$(vault_note_dir "$1" "${3:-uncategorized}" "${4:-notes}")
   mkdir -p "$dir"; base="$dir/$1_$(slug "$2")"
   p="$base.md"; while [ -e "$p" ] || [ -e "$p.gpg" ]; do n=$((n+1)); p="$base-$n.md"; done; echo "$p"
 }
@@ -73,7 +73,7 @@ note_cmd() {
          note_create "$t" "$(today)" "$c" && { edit_file "$NOTE"; confirm "Encrypt this note?" && encrypt_file "$NOTE"; } ;;
     quick) shift 2>/dev/null; t="$*"; [ -n "$t" ] || ask t "Note"; [ -n "$t" ] || return 0
          local qf="$DATA/notes/$(today)/quick/$(today)_quick.md"
-         vault_on && qf="$DATA/$(vault_cat_dir inbox)/quick/$(today)_quick.md"
+         vault_on && qf="$(vault_note_dir "$(today)" inbox quick)/$(today)_quick.md"
          mkdir -p "${qf%/*}"
          if vault_on && [ ! -f "$qf" ]; then printf -- '---\ntitle: Quick notes %s\ndate: %s\ncategory: inbox\n---\n\n' "$(today)" "$(today)" > "$qf"; fi
          printf -- '- %s %s\n' "$(date +%H:%M:%S)" "$t" >> "$qf"; vault_register "$qf" inbox; echo "Saved." ;;
