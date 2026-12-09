@@ -13,21 +13,34 @@ pkg() {
   else echo "Please install manually: $*"; fi
 }
 CONF="$HOME/.config/tcal/config"; mkdir -p "$(dirname "$CONF")" "$HOME/.local/bin" "$HOME/.local/share/tcal"
-if [ ! -f "$CONF" ]; then
-  V=""
-  if yes_ "Keep your data and notes in an Obsidian vault (tags, hub notes and links; your vault sync is the backup)?"; then
-    read -r -p "Vault folder [$HOME/Documents/tcal-vault]: " V; V="${V:-$HOME/Documents/tcal-vault}"; V="${V/#\~/$HOME}"
-    DIR="$V/TCAL"
-  else
-    read -r -p "Data folder [$HOME/tcal-data]: " DIR; DIR="${DIR:-$HOME/tcal-data}"; DIR="${DIR/#\~/$HOME}"
-  fi
-  { printf 'DATA=%q\n' "$DIR"; [ -n "$V" ] && printf 'VAULT_DIR=%q\n' "$V"
-    echo 'REMIND_DEFAULT=15'; echo 'OLLAMA_MODEL=qwen2.5:1.5b'
+conf_set() { { grep -v "^$1=" "$CONF" 2>/dev/null; printf '%s=%q\n' "$1" "$2"; } > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"; }
+NEWCONF=0; [ -f "$CONF" ] || NEWCONF=1
+echo "Where should tcal keep your data and notes?"
+echo "  1) Obsidian vault (tags, hub notes and links; your vault sync is the backup)"
+echo "  2) Plain folder with Git (history, optional private remote)"
+echo "  3) Plain folder, no Git"
+[ "$NEWCONF" = 0 ] && echo "  4) Keep the current setting"
+read -r -p "Number [$([ "$NEWCONF" = 1 ] && echo 2 || echo 4)]: " WHERE
+WHERE="${WHERE:-$([ "$NEWCONF" = 1 ] && echo 2 || echo 4)}"
+GITMODE=ask
+if [ "$NEWCONF" = 1 ]; then
+  { echo 'REMIND_DEFAULT=15'; echo 'OLLAMA_MODEL=qwen2.5:1.5b'
     echo '#WHISPER_BIN=whisper-cli'; echo '#MIC_DEVICE=""'; echo '#SYSTEM_DEVICE=""'; } > "$CONF"
 fi
+case "$WHERE" in
+  1) read -r -p "Vault folder [$HOME/Documents/tcal-vault]: " V; V="${V:-$HOME/Documents/tcal-vault}"; V="${V/#\~/$HOME}"
+     if [ "$NEWCONF" = 1 ]; then conf_set DATA "$V/TCAL"; conf_set VAULT_DIR "$V"
+     else VAULT_PENDING="$V"; fi ;;
+  2|3) read -r -p "Data folder [$HOME/tcal-data]: " DIR; DIR="${DIR:-$HOME/tcal-data}"; DIR="${DIR/#\~/$HOME}"
+     [ "$WHERE" = 2 ] && GITMODE=yes || GITMODE=no
+     if [ "$NEWCONF" = 1 ]; then conf_set DATA "$DIR"
+     else grep -q '^VAULT_DIR=.' "$CONF" && VAULT_OFF=1; conf_set DATA "$DIR"; fi ;;
+esac
 . "$CONF"
 [ -n "${VAULT_DIR:-}" ] && DATA="$VAULT_DIR/TCAL"
 chmod +x "$SRC/tcal"
+[ -n "${VAULT_PENDING:-}" ] && "$SRC/tcal" vault "$VAULT_PENDING" && . "$CONF"
+[ -n "${VAULT_OFF:-}" ] && { sed -i '/^VAULT_DIR=/d' "$CONF"; VAULT_DIR=""; }
 case "$(uname -s)" in
   # Git Bash turns a link into a plain copy, which cannot find its lib folder: use a small launcher.
   MINGW*|MSYS*|CYGWIN*) printf '#!/usr/bin/env bash\nexec bash "%s/tcal" "$@"\n' "$SRC" > "$HOME/.local/bin/tcal"; chmod +x "$HOME/.local/bin/tcal" ;;
@@ -72,19 +85,26 @@ if yes_ "Set up speech-to-text (whisper.cpp)?"; then
         ln -sf "$W/build/bin/whisper-cli" "$HOME/.local/bin/whisper-cli"
     else echo "Install git and cmake (or whisper.cpp manually) and run again."; fi
   fi
-  M="$HOME/.local/share/tcal/ggml-base.bin"
-  [ -f "$M" ] || { yes_ "Download the 'base' model (about 150 MB)?" &&
-    curl -fL -o "$M.part" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin && mv "$M.part" "$M"; }
+  if have whisper-cli; then
+    echo "Choose the transcription model (it is downloaded for you):"
+    "$SRC/tcal" whisper-model
+  fi
 fi
 if have ollama; then
-  if yes_ "Pull Ollama model $OLLAMA_MODEL?"; then
-    ollama pull "$OLLAMA_MODEL" || echo "Start the server (sudo systemctl start ollama, or: ollama serve), then run: ollama pull $OLLAMA_MODEL"
+  if ! ollama list >/dev/null 2>&1; then
+    echo "The Ollama server is not running."
+    if yes_ "Start it now?"; then
+      { sudo systemctl start ollama 2>/dev/null || { nohup ollama serve >/dev/null 2>&1 & }; }; sleep 4
+    fi
   fi
+  if ollama list >/dev/null 2>&1; then
+    if yes_ "Choose the summary model now (installed and suggested ones, auto-download)?"; then "$SRC/tcal" summary-model; fi
+  else echo "Ollama is not running: choose the model later with: tcal summary-model"; fi
 else echo "Ollama not found (optional): https://ollama.com/download"; fi
 
 if [ -n "${VAULT_DIR:-}" ]; then echo "Obsidian vault: $VAULT_DIR (tcal does not use its own Git; sync the vault as you already do)."
-elif have git && yes_ "Use Git for the data folder?"; then
-  [ -d "$DATA/.git" ] || { git -C "$DATA" init -q && git -C "$DATA" symbolic-ref HEAD refs/heads/main; }
+elif [ "$GITMODE" != no ] && have git && { [ "$GITMODE" = yes ] || yes_ "Use Git for the data folder?"; }; then
+  mkdir -p "$DATA"; [ -d "$DATA/.git" ] || { git -C "$DATA" init -q && git -C "$DATA" symbolic-ref HEAD refs/heads/main; }
   if ! git -C "$DATA" remote get-url origin >/dev/null 2>&1; then
     read -r -p "Private remote URL (empty to skip): " URL; [ -n "$URL" ] && git -C "$DATA" remote add origin "$URL"
   fi
