@@ -110,6 +110,7 @@ init_data() {
   trash_purge
   theme_categories
   vault_on || migrate_notes
+  vault_sync_calendars
   local t
   for t in "$TCAL_HOME"/templates/*.md; do
     [ -f "$DATA/templates/${t##*/}" ] || cp "$t" "$DATA/templates/"

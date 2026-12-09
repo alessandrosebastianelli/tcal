@@ -299,6 +299,8 @@ If you keep your notes in Obsidian, tcal can use a vault instead of its own data
 In this mode:
 
 - Everything lives in a mother folder `TCAL/` inside the vault: events, templates, categories and the notes.
+- Every calendar (category) has its folder and hub note from the start (`TCAL/WORK/WORK.md`...), and a new calendar gets
+  its own as soon as you add it in the Categories menu; renaming a calendar renames the folder and fixes links and tags.
 - A note goes to `TCAL/<CALENDAR>/<template>/`, for example `TCAL/WORK/meeting-notes/2026-12-09_weekly-sync.md`.
   The calendar is the category of the note (WORK, PERSONAL...); the folder is the template it was made from
   (the "meeting" template gives `meeting-notes`, a recording gives `recordings`, quick notes go to `INBOX/quick`).

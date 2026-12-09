@@ -129,6 +129,7 @@ category_menu() {
     *) return 0 ;;
   esac
   mv "$DATA/categories.tmp" "$DATA/categories"; theme_categories
+  if [ "$a" = r ]; then vault_rename_calendar "$n" "$new"; else vault_sync_calendars; fi
   if [ "$a" = r ] || { [ "$a" = d ] && [ -n "$new" ]; }; then
     while IFS= read -r f; do [ "$(field "$f" category)" = "$n" ] && set_field "$f" category "$new"; done < <(event_files)
   fi

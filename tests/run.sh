@@ -170,6 +170,15 @@ vt note quick "vault quick" >/dev/null
 check "quick note goes to INBOX" "vault quick" "$(cat "$T"/vault/TCAL/INBOX/quick/*_quick.md 2>/dev/null)"
 [ ! -d "$T/vault/TCAL/.git" ] && echo "ok   vault has no own git" || { echo "FAIL vault has no own git"; FAIL=1; }
 check "sync explains vault mode" "Vault mode" "$(vt sync 2>&1)"
+check "calendar folders exist at once" "title: PERSONAL" "$(cat "$T/vault/TCAL/PERSONAL/PERSONAL.md" 2>/dev/null)"
+check "top hub lists every calendar" "[[TCAL/FAMILY/FAMILY|FAMILY]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
+printf 'a\nclients\n35\n' | vt categories >/dev/null 2>&1
+check "new calendar gets folder and hub" "# CLIENTS" "$(cat "$T/vault/TCAL/CLIENTS/CLIENTS.md" 2>/dev/null)"
+check "new calendar linked up" "Up: [[TCAL/TCAL|TCAL]]" "$(cat "$T/vault/TCAL/CLIENTS/CLIENTS.md" 2>/dev/null)"
+printf 'r\nclients\nacme\n' | vt categories >/dev/null 2>&1
+check "renamed calendar hub" "title: ACME" "$(cat "$T/vault/TCAL/ACME/ACME.md" 2>/dev/null)"
+check "renamed calendar linked" "[[TCAL/ACME/ACME|ACME]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
+[ ! -d "$T/vault/TCAL/CLIENTS" ] && echo "ok   old calendar folder gone" || { echo "FAIL old calendar folder gone"; FAIL=1; }
 # migration of a normal data folder
 OLD="$T/olddata"; printf 'EDITOR_CMD=true\n' > "$T/oconf"
 echo | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal add "Mig ev" 2099-04-01 10:00 11:00 work >/dev/null

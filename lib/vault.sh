@@ -91,4 +91,24 @@ vault_cmd() {
   set_conf VAULT_DIR "$v"; DATA="$new"; init_data
   echo "Vault mode on: $v (data in $DATA). tcal no longer uses its own Git: your vault sync does."
 }
+# One folder with its hub note for every calendar (category), so they exist before the first note.
+vault_sync_calendars() {
+  vault_on || return 0
+  local c n; [ -f "$DATA/categories" ] || return 0
+  vault_hub "$DATA"
+  while IFS='|' read -r c n; do [ -n "$c" ] && vault_hub "$DATA/$(vault_cat_dir "$c")" "$DATA"; done < "$DATA/categories"
+}
+# A renamed calendar: move its folder and hub note and fix the links and tags that name it.
+vault_rename_calendar() { # OLD NEW (category names)
+  vault_on || return 0
+  local o n ol nl pre f
+  o=$(vault_cat_dir "$1"); n=$(vault_cat_dir "$2"); ol=$(slug "$1"); nl=$(slug "$2"); pre="${DATA#$VAULT_DIR/}"
+  if [ -d "$DATA/$o" ] && [ ! -e "$DATA/$n" ]; then
+    mv "$DATA/$o" "$DATA/$n"; [ -f "$DATA/$n/$o.md" ] && mv "$DATA/$n/$o.md" "$DATA/$n/$n.md"
+    while IFS= read -r f; do
+      sed "s|$pre/$o/$o|$pre/$n/$n|g;s|$pre/$o/|$pre/$n/|g;s/|$o\]\]/|$n]]/g;s|#tcal/$ol|#tcal/$nl|g;s/^title: $o\$/title: $n/;s/^# $o\$/# $n/" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    done < <(find "$DATA/$n" -name '*.md'; echo "$DATA/$(basename "$DATA").md")
+  fi
+  vault_sync_calendars
+}
 vault_menu() { local p; ask p "Vault folder (empty: show the current one, off: disable)" "${VAULT_DIR:-}"; vault_cmd "$p"; }
