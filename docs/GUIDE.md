@@ -209,7 +209,7 @@ optionally, an Ollama summary marked as generated. Check them before relying on 
 
 - Linux: system audio is detected through PulseAudio/PipeWire.
 - macOS: install a loopback driver (for example BlackHole) and set `SYSTEM_DEVICE`.
-- Windows: set `MIC_DEVICE` and `SYSTEM_DEVICE` (`ffmpeg -list_devices true -f dshow -i dummy`).
+- Windows: tcal lists your microphones every time you record and remembers the last one you chose (just press Enter). To skip the menu, set `MIC_DEVICE`. For other participants' voices set `SYSTEM_DEVICE` (`ffmpeg -list_devices true -f dshow -i dummy`).
 
 ### Notes while recording: the "mix"
 Three ways to keep a meeting: a **simple note** (`n`, text only), an **audio note** (`r`, recording only, with transcript and summary)
@@ -383,7 +383,7 @@ starts; an application that uses a non-default output, or a Bluetooth headset th
        WHISPER_BIN=/c/path/to/whisper-cli.exe
        WHISPER_MODEL=/c/Users/YOU/.local/share/tcal/ggml-base.bin
 
-6. Recording: set `MIC_DEVICE` and `SYSTEM_DEVICE` (see section 7). Without a loopback device only the microphone is recorded.
+6. Recording: choose the microphone from the menu, or set `MIC_DEVICE` and `SYSTEM_DEVICE` (see section 7). Without a loopback device only the microphone is recorded.
 7. Messages such as `LF will be replaced by CRLF` are harmless; `git config core.autocrlf false` hides them.
 
 ### First sync of a second computer

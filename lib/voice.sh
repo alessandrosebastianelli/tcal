@@ -6,10 +6,26 @@ ff_input() { # DEVICE -> array FF
     *) FF=(-f pulse -i "${1:-default}") ;;
   esac
 }
+# Windows: choose the microphone at recording time (a configured MIC_DEVICE wins). Sets MIC_NOW.
+pick_mic() {
+  MIC_NOW="$MIC_DEVICE"
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) return 0 ;; esac
+  [ -n "$MIC_NOW" ] && return 0
+  local devs=() a i c def=1
+  while IFS= read -r a; do [ -n "$a" ] && devs+=("$a"); done < <(ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | tr -d '\r' | sed -n 's/^.*"\(.*\)" (audio).*$/\1/p')
+  [ ${#devs[@]} -gt 0 ] || { echo "No microphone found."; return 1; }
+  echo "Microphones:"
+  for i in "${!devs[@]}"; do [ "${devs[$i]}" = "${MIC_LAST:-}" ] && def=$((i+1)); echo "  $((i+1))) ${devs[$i]}"; done
+  printf 'Choose [%s]: ' "$def"; read -r c; c=${c:-$def}
+  case "$c" in ''|*[!0-9]*) echo "Invalid choice."; return 1 ;; esac
+  [ "$c" -ge 1 ] && [ "$c" -le ${#devs[@]} ] || { echo "Invalid choice."; return 1; }
+  MIC_NOW="${devs[$((c-1))]}"; set_conf MIC_LAST "$MIC_NOW"
+}
 record() {
   have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
   echo "Reminder: tell all participants that the meeting is being recorded."
   confirm "Do you have their consent / are you alone?" || return 0
+  pick_mic || return 1
   local stamp base sys="$SYSTEM_DEVICE" pid=""
   stamp=$(date +%Y-%m-%d_%H%M%S); base="$DATA/audio/$stamp"
   if [ -z "$sys" ] && [ "$(uname -s)" = Linux ] && have pactl; then sys="$(pactl get-default-sink 2>/dev/null).monitor"; [ "$sys" = .monitor ] && sys=""; fi
@@ -18,7 +34,7 @@ record() {
     ff_input "$sys" || return 1
     ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.system.wav" & pid=$!
   fi
-  ff_input "$MIC_DEVICE" || { echo "Set MIC_DEVICE in $CONF"; [ -n "$pid" ] && kill -TERM $pid; return 1; }
+  ff_input "$MIC_NOW" || { echo "Set MIC_DEVICE in $CONF"; [ -n "$pid" ] && kill -TERM $pid; return 1; }
   echo "Recording... press q to stop."
   ffmpeg -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.mic.wav"
   [ -n "$pid" ] && { kill -TERM $pid 2>/dev/null; wait $pid 2>/dev/null; }
@@ -111,12 +127,13 @@ record_bg() {
   have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
   echo "Reminder: tell all participants that the meeting is being recorded."
   confirm "Do you have their consent / are you alone?" || return 1
+  pick_mic || return 1
   local stamp base sys="$SYSTEM_DEVICE" i
   stamp=$(date +%Y-%m-%d_%H%M%S); base="$DATA/audio/$stamp"; mkdir -p "$DATA/audio"
   if [ -z "$sys" ] && [ "$(uname -s)" = Linux ] && have pactl; then sys="$(pactl get-default-sink 2>/dev/null).monitor"; [ "$sys" = .monitor ] && sys=""; fi
   [ -n "$sys" ] && { confirm "Also record system audio (other participants)?" || sys=""; }
   REC_PIDS=(); REC_FILES=()
-  ff_input "$MIC_DEVICE" || { echo "Set MIC_DEVICE in $CONF"; return 1; }
+  ff_input "$MIC_NOW" || { echo "Set MIC_DEVICE in $CONF"; return 1; }
   ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.mic.wav" & REC_PIDS[0]=$!; REC_FILES[0]="$base.mic.wav"
   if [ -n "$sys" ] && ff_input "$sys"; then
     ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.system.wav" & REC_PIDS[1]=$!; REC_FILES[1]="$base.system.wav"
