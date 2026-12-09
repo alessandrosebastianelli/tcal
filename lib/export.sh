@@ -41,7 +41,7 @@ export_one() {
     src="$tmp/$(basename "${1%.gpg}")"
     gpg_run -o "$src" --decrypt "$1" || { echo "Wrong password?"; rm -rf "$tmp"; return 1; }
   fi
-  rel=${1#$DATA/notes/}; name=$(basename "${src%.md}")
+  rel=${1#$DATA/notes/}; rel=${rel#$DATA/}; name=$(basename "${src%.md}")
   out="$EXPORT_DIR/$(dirname "$rel")"; mkdir -p "$out"
   local p="$out/$name.$2"; while [ -e "$p" ]; do n=$((n+1)); p="$out/$name-$n.$2"; done
   if convert "$src" "$2" "$p" "$tmp"; then echo "Exported: $p"; else echo "Export failed: $rel"; fi
@@ -55,9 +55,8 @@ note_export() {
   if [ -z "$d" ]; then ask d "Export all notes of a date (YYYY-MM-DD), empty to pick one note" ""; fi
   if [ -z "$d" ]; then note_pick && export_one "$PICK" "$fmt"; return; fi
   valid_date "$d" || { echo "Invalid date."; return 1; }
-  [ -d "$DATA/notes/$d" ] || { echo "No notes on $d."; return 0; }
   local a=()
-  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(find "$DATA/notes/$d" -type f \( -name '*.md' -o -name '*.md.gpg' \) | sort)
+  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(notes_on "$d")
   [ ${#a[@]} -gt 0 ] || { echo "No notes on $d."; return 0; }
   for f in "${a[@]}"; do export_one "$f" "$fmt"; done
 }

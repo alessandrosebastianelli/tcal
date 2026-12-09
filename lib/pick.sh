@@ -135,7 +135,7 @@ used_values() { # KEY (front matter)
   grep -h "^$1: ." "$DATA"/events/*/*.md 2>/dev/null | sed "s/^$1: *//" | sort | uniq -c | sort -rn | sed 's/^ *[0-9]* //' | head -n 30
 }
 used_marks() { # SYMBOL
-  find "$DATA/notes" "$DATA/events" -name '*.md' -exec cat {} + 2>/dev/null | tr ' (,\t' '\n\n\n\n' \
+  note_roots; find "${NROOTS[@]}" "$DATA/events" -name '*.md' -exec cat {} + 2>/dev/null | tr ' (,\t' '\n\n\n\n' \
     | grep -E "^$1[A-Za-z][A-Za-z0-9_-]*" | sed -E "s/^($1[A-Za-z0-9_-]+).*/\1/" | sort | uniq -c | sort -rn | awk '{print $2}' | head -n 30
 }
 # pick_used TITLE CURRENT LIST (one value per line)

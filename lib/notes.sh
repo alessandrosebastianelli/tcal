@@ -1,5 +1,5 @@
 # Notes and minutes, created from Markdown templates.
-note_files() { find "$DATA/notes" -type f \( -name '*.md' -o -name '*.md.gpg' \) | sort -r; }
+note_files() { nfind -type f \( -name '*.md' -o -name '*.md.gpg' \) | sort -r; }
 note_pick() {
   local f; local a=()
   while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(note_files)
@@ -7,8 +7,9 @@ note_pick() {
   choose "${a[@]}"
 }
 # Notes live in notes/DATE/CATEGORY/. note_path DATE TITLE CATEGORY
-note_path() {
+note_path() { # DATE TITLE CATEGORY [KIND]
   local dir="$DATA/notes/$1/$(slug "${3:-uncategorized}")" base n=1 p
+  vault_on && dir="$DATA/$(vault_cat_dir "${3:-uncategorized}")/$(vault_kind_dir "${4:-notes}")"
   mkdir -p "$dir"; base="$dir/$1_$(slug "$2")"
   p="$base.md"; while [ -e "$p" ] || [ -e "$p.gpg" ]; do n=$((n+1)); p="$base-$n.md"; done; echo "$p"
 }
@@ -39,7 +40,7 @@ migrate_notes() {
 carry_over() {
   local s prev; s=$(slug "$1")
   # Newest first by file name (date), ignoring the folders.
-  prev=$(find "$DATA/notes" -type f \( -name "*_$s.md" -o -name "*_$s-[0-9]*.md" \) ! -path "$2" | awk -F/ '{print $NF"|"$0}' | sort -V | tail -n1 | cut -d'|' -f2-)
+  prev=$(nfind -type f \( -name "*_$s.md" -o -name "*_$s-[0-9]*.md" \) ! -path "$2" | awk -F/ '{print $NF"|"$0}' | sort -V | tail -n1 | cut -d'|' -f2-)
   [ -n "$prev" ] && [ "$prev" != "$2" ] || return 0
   local body; body=$(awk '/^## /{q=($0=="## Open Questions")} /^- \[ \] .+/{print;next} q&&/^- [^[]/{print}' "$prev")
   [ -n "$body" ] && printf '\n## Follow-up from %s\n%s\n' "${prev##*/}" "$body" >> "$2"
@@ -49,9 +50,10 @@ note_create() {
   local f; local a=()
   for f in "$DATA"/templates/*.md; do a[${#a[@]}]="$f"; done
   echo "Template:"; choose "${a[@]}" || return 1
-  NOTE=$(note_path "$2" "$1" "$3")
+  local kind; kind=$(basename "$PICK" .md)
+  NOTE=$(note_path "$2" "$1" "$3" "$kind")
   T="$1" D_="$2" C="$3" awk '!a&&/^title:/{print "title: "ENVIRON["T"];a=1;next} !b&&/^date:/{print "date: "ENVIRON["D_"];b=1;next} !c&&/^category:/{print "category: "ENVIRON["C"];c=1;next} {print}' "$PICK" > "$NOTE.new"
-  carry_over "$1" "$NOTE.new"; mv "$NOTE.new" "$NOTE"
+  carry_over "$1" "$NOTE.new"; mv "$NOTE.new" "$NOTE"; vault_register "$NOTE" "$3"
 }
 note_open() { case "$1" in *.gpg) edit_encrypted "$1" ;; *) edit_file "$1" ;; esac; }
 event_note() {
@@ -70,8 +72,11 @@ note_cmd() {
     new) ask t "Title"; [ -n "$t" ] || return 0; ask c "Category" work
          note_create "$t" "$(today)" "$c" && { edit_file "$NOTE"; confirm "Encrypt this note?" && encrypt_file "$NOTE"; } ;;
     quick) shift 2>/dev/null; t="$*"; [ -n "$t" ] || ask t "Note"; [ -n "$t" ] || return 0
-         mkdir -p "$DATA/notes/$(today)/quick"
-         printf -- '- %s %s\n' "$(date +%H:%M:%S)" "$t" >> "$DATA/notes/$(today)/quick/$(today)_quick.md"; echo "Saved." ;;
+         local qf="$DATA/notes/$(today)/quick/$(today)_quick.md"
+         vault_on && qf="$DATA/$(vault_cat_dir inbox)/quick/$(today)_quick.md"
+         mkdir -p "${qf%/*}"
+         if vault_on && [ ! -f "$qf" ]; then printf -- '---\ntitle: Quick notes %s\ndate: %s\ncategory: inbox\n---\n\n' "$(today)" "$(today)" > "$qf"; fi
+         printf -- '- %s %s\n' "$(date +%H:%M:%S)" "$t" >> "$qf"; vault_register "$qf" inbox; echo "Saved." ;;
     open) note_pick && note_open "$PICK" ;;
     encrypt) note_pick && case "$PICK" in *.gpg) echo "Already encrypted." ;; *) encrypt_file "$PICK" ;; esac ;;
     decrypt) note_pick && case "$PICK" in *.gpg) decrypt_file "$PICK" ;; *) echo "Not encrypted." ;; esac ;;
@@ -83,5 +88,5 @@ note_cmd() {
 }
 search() {
   [ -n "$1" ] || { echo "Nothing to search."; return 1; }
-  grep -rniI --include='*.md' -F -- "$1" "$DATA/events" "$DATA/notes" | sed "s|^$DATA/||" || echo "No matches (encrypted notes are not searched)."
+  note_roots; grep -rniI --include='*.md' -F -- "$1" "$DATA/events" "${NROOTS[@]}" | sed "s|^$DATA/||" || echo "No matches (encrypted notes are not searched)."
 }

@@ -39,10 +39,10 @@ weekly_report() {
     for h in Decisions Actions "Open Questions"; do
       printf '\n## %s\n' "$h"
       for ((i=0;i<7;i++)); do
-        for f in "$DATA/notes/$(add_days "$start" $i)"/*/*.md; do
+        while IFS= read -r f; do
           [ -f "$f" ] || continue
           body=$(section "$f" "$h"); [ -n "$body" ] && printf '\n### %s\n\n%s\n' "$(basename "$f" .md)" "$body"
-        done
+        done < <(notes_on "$(add_days "$start" $i)")
       done
     done
     printf '\nEncrypted notes are not included.\n'
@@ -157,6 +157,6 @@ doctor() {
            have pactl && check "microphone (default source)" pactl get-default-source ;;
     Darwin) check "reminder agent" test -f "$HOME/Library/LaunchAgents/local.tcal.remind.plist" ;;
   esac
-  check "data folder is a Git repository" test -d "$DATA/.git"
-  check "Git remote" git -C "$DATA" remote get-url origin
+  if vault_on; then check "Obsidian vault ($VAULT_DIR)" test -d "$VAULT_DIR"
+  else check "data folder is a Git repository" test -d "$DATA/.git"; check "Git remote" git -C "$DATA" remote get-url origin; fi
 }

@@ -50,13 +50,13 @@ import_ics() { # [FILE] [CATEGORY]
 marks_page() { # SYMBOL [NAME]
   local sym="$1" name="${2:-}" files
   if [ -z "$name" ]; then
-    find "$DATA/notes" "$DATA/events" -name '*.md' -exec cat {} + 2>/dev/null | tr ' (,\t' '\n\n\n\n' | grep -E "^$sym[A-Za-z][A-Za-z0-9_-]*" | sed -E "s/^($sym[A-Za-z0-9_-]+).*/\1/" | sort | uniq -c | sort -rn
+    note_roots; find "${NROOTS[@]}" "$DATA/events" -name '*.md' -exec cat {} + 2>/dev/null | tr ' (,\t' '\n\n\n\n' | grep -E "^$sym[A-Za-z][A-Za-z0-9_-]*" | sed -E "s/^($sym[A-Za-z0-9_-]+).*/\1/" | sort | uniq -c | sort -rn
     [ -t 0 ] || return 0
     ask name "Name to open (without $sym, empty to go back)" ""
     [ -n "$name" ] || return 0
   fi
   name=$(printf '%s' "${name#$sym}" | tr -cd 'A-Za-z0-9_-')
-  grep -rnE --include='*.md' "(^|[ (,])$sym$name($|[^A-Za-z0-9_-])" "$DATA/notes" "$DATA/events" | sed "s|^$DATA/||" || echo "Nothing found."
+  note_roots; grep -rnE --include='*.md' "(^|[ (,])$sym$name($|[^A-Za-z0-9_-])" "${NROOTS[@]}" "$DATA/events" | sed "s|^$DATA/||" || echo "Nothing found."
 }
 people_menu() { marks_page @ "${1:-}"; }
 tags_menu() { marks_page '#' "${1:-}"; }

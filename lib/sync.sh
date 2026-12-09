@@ -1,6 +1,7 @@
 # Synchronise the data folder with its own private Git repository.
 data_sync() {
   gcal_sync
+  vault_on && { echo "Vault mode: the backup and sync of your vault take care of the data."; return 0; }
   have git || { echo "git is not installed."; return 1; }
   [ -d "$DATA/.git" ] || { echo "Data folder is not a Git repository. Run install.sh."; return 1; }
   commit_changes || return 1

@@ -282,6 +282,7 @@ File: `~/.config/tcal/config`
     #SYSTEM_DEVICE=""
     #HIDE_CATS="ieee|personal"       # calendars hidden from the views (set by clicking the legend)
     #OLLAMA_CTX=16384
+    #VAULT_DIR=/path/to/vault        # Obsidian mode (set with: tcal vault PATH)
 
 ## 11. Data layout
     events/YYYY/*.md
@@ -291,6 +292,24 @@ File: `~/.config/tcal/config`
 
 Older notes stored directly in `notes/` are moved automatically, and event links are updated.
 Renaming a category does not move existing note folders.
+
+### Obsidian vault
+If you keep your notes in Obsidian, tcal can use a vault instead of its own data folder: `tcal vault /path/to/vault`
+(or answer yes to the question of `install.sh`; also in Settings, "Obsidian vault"). To go back: `tcal vault off`.
+In this mode:
+
+- Everything lives in a mother folder `TCAL/` inside the vault: events, templates, categories and the notes.
+- A note goes to `TCAL/<CALENDAR>/<template>/`, for example `TCAL/WORK/meeting-notes/2026-12-09_weekly-sync.md`.
+  The calendar is the category of the note (WORK, PERSONAL...); the folder is the template it was made from
+  (the "meeting" template gives `meeting-notes`, a recording gives `recordings`, quick notes go to `INBOX/quick`).
+- Every note starts with the tags `#tcal #tcal/work #tcal/work/meeting-notes` and an `Up:` link to its folder.
+- Every folder has a **hub note** named like the folder (`WORK/WORK.md`, `WORK/meeting-notes/meeting-notes.md`):
+  it links the level above and lists what is inside, notes included, automatically. `TCAL/TCAL.md` is the top.
+  Links are written with the full path (`[[TCAL/WORK/WORK|WORK]]`), so they stay unambiguous in a big vault.
+- tcal does **not** use its own Git (auto-commit, sync, history) any more: your vault sync is the backup. Audio
+  recordings stay in `TCAL/audio/`, which `TCAL/.gitignore` keeps out of Git; remove that line if you want them synced.
+- `tcal vault /path` on an existing installation offers to move your data into `TCAL/` and to sort the old notes into the
+  new folders. Encrypted notes are moved but get no tags (they cannot be edited).
 
 ### Moving the data folder
 Close tcal, move the folder (the `.git` folder and the remote move with it), then point the config to it:

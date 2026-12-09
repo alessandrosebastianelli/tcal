@@ -153,6 +153,31 @@ check "audio test mic ok" "Microphone: OK (-20.0 dB)" "$AT"
 check "audio test others ok" "Others (system audio): OK" "$AT"
 check "no ffmpeg left" "left:0" "$AT"
 check "temp files removed" "ctl:0" "$AT"
+# Obsidian vault mode: layout, tags, hub notes, no Git, migration of existing data
+printf 'VAULT_DIR=%s\nEDITOR_CMD=true\n' "$T/vault" > "$T/vconf"
+vt() { env -u TCAL_DATA TCAL_CONFIG="$T/vconf" "$BASH" ./tcal "$@"; }
+printf 'Weekly sync\nwork\n5\nn\n' | vt note new >/dev/null 2>&1
+VN=$(ls "$T"/vault/TCAL/WORK/meeting-notes/*_weekly-sync.md 2>/dev/null | head -n1)
+check "vault note by calendar and template" "meeting-notes" "$VN"
+check "vault tags" "#tcal #tcal/work #tcal/work/meeting-notes" "$(cat "$VN" 2>/dev/null)"
+check "note links its hub" "Up: [[TCAL/WORK/meeting-notes/meeting-notes|meeting-notes]]" "$(cat "$VN" 2>/dev/null)"
+check "hub lists the note" "[[$(basename "${VN%.md}")]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/meeting-notes.md" 2>/dev/null)"
+check "calendar hub links the folder" "[[TCAL/WORK/meeting-notes/meeting-notes|meeting-notes]]" "$(cat "$T/vault/TCAL/WORK/WORK.md" 2>/dev/null)"
+check "folder hub links up" "Up: [[TCAL/WORK/WORK|WORK]]" "$(cat "$T/vault/TCAL/WORK/meeting-notes/meeting-notes.md" 2>/dev/null)"
+check "top hub links calendar" "[[TCAL/WORK/WORK|WORK]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
+check "search finds vault notes" "Agenda" "$(vt search Agenda)"
+vt note quick "vault quick" >/dev/null
+check "quick note goes to INBOX" "vault quick" "$(cat "$T"/vault/TCAL/INBOX/quick/*_quick.md 2>/dev/null)"
+[ ! -d "$T/vault/TCAL/.git" ] && echo "ok   vault has no own git" || { echo "FAIL vault has no own git"; FAIL=1; }
+check "sync explains vault mode" "Vault mode" "$(vt sync 2>&1)"
+# migration of a normal data folder
+OLD="$T/olddata"; printf 'EDITOR_CMD=true\n' > "$T/oconf"
+echo | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal add "Mig ev" 2099-04-01 10:00 11:00 work >/dev/null
+printf 'Old note\nwork\n5\nn\n' | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal note new >/dev/null 2>&1
+echo y | TCAL_DATA="$OLD" TCAL_CONFIG="$T/oconf" "$BASH" ./tcal vault "$T/vault2" >/dev/null 2>&1
+check "migrated config" "VAULT_DIR" "$(cat "$T/oconf")"
+check "migrated event" "Mig ev" "$(cat "$T"/vault2/TCAL/events/2099/*.md 2>/dev/null)"
+check "migrated note" "Old note" "$(cat "$T"/vault2/TCAL/WORK/notes/*_old-note.md 2>/dev/null)"
 MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
 check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"
 check "mix has transcript" "Me: hello team" "$(cat "$TCAL_DATA/$MIXNOTE")"

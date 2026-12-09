@@ -2,6 +2,8 @@
 CONF="${TCAL_CONFIG:-$HOME/.config/tcal/config}"
 [ -f "$CONF" ] && . "$CONF"
 DATA="${TCAL_DATA:-${DATA:-$HOME/tcal-data}}"
+VAULT_DIR="${VAULT_DIR:-}"
+[ -n "$VAULT_DIR" ] && [ -z "${TCAL_DATA:-}" ] && DATA="$VAULT_DIR/TCAL"
 PATH="$PATH:$HOME/.local/bin"
 REMIND_DEFAULT="${REMIND_DEFAULT:-15}"
 WHISPER_BIN="${WHISPER_BIN:-whisper-cli}"
@@ -99,14 +101,15 @@ choose() {
   PICK="${!n}"
 }
 init_data() {
-  mkdir -p "$DATA/events" "$DATA/notes" "$DATA/audio" "$DATA/templates" "$DATA/.state"
+  mkdir -p "$DATA/events" "$DATA/audio" "$DATA/templates" "$DATA/.state"
+  if vault_on; then mkdir -p "$DATA/INBOX"; else mkdir -p "$DATA/notes"; fi
   [ -f "$DATA/categories" ] || printf '%s\n' 'work|34' 'professional|35' 'personal|32' 'family|33' > "$DATA/categories"
   [ -f "$DATA/.gitignore" ] || printf '%s\n' 'audio/' '.state/' '*.wav' > "$DATA/.gitignore"
   grep -qxF '.trash/' "$DATA/.gitignore" || echo '.trash/' >> "$DATA/.gitignore"
   grep -qxF 'events/gcal/' "$DATA/.gitignore" || echo 'events/gcal/' >> "$DATA/.gitignore"
   trash_purge
   theme_categories
-  migrate_notes
+  vault_on || migrate_notes
   local t
   for t in "$TCAL_HOME"/templates/*.md; do
     [ -f "$DATA/templates/${t##*/}" ] || cp "$t" "$DATA/templates/"

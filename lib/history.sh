@@ -1,6 +1,6 @@
 # Tidy Git history of the data folder: one descriptive commit per changed file.
 dgit() { git -C "$DATA" -c core.quotepath=false "$@"; }
-has_repo() { have git && [ -d "$DATA/.git" ]; }
+has_repo() { ! vault_on && have git && [ -d "$DATA/.git" ]; }
 # describe VERB PATH -> commit message
 describe() {
   local p="$2" kind cat="" name

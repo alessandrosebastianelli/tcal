@@ -9,10 +9,11 @@ events_table() {
     if(/^date:/)d=v; else if(/^start:/)s=v; else if(/^end:/)e=v; else if(/^category:/)c=v} END{out()}' "${a[@]}"
 }
 count_files() { find "$1" -type f \( -name "$2" -o -name "$2.gpg" \) 2>/dev/null | wc -l | tr -d ' '; }
-count_tasks() { find "$DATA/notes" -type f -name '*.md' -exec grep -h "^- \[$1\] ." {} + 2>/dev/null | sort -u | wc -l | tr -d ' '; }
+count_tasks() { nfind -type f -name '*.md' -exec grep -h "^- \[$1\] ." {} + 2>/dev/null | sort -u | wc -l | tr -d ' '; }
+count_notes() { nfind -type f \( -name "*_*.md" -o -name "*_*.md.gpg" \) | wc -l | tr -d ' '; }
 stats_line() {
   printf '\033[38;5;103mevents \033[38;5;111m%s\033[38;5;103m | today \033[38;5;215m%s\033[38;5;103m | notes \033[38;5;114m%s\033[38;5;103m | open tasks \033[38;5;211m%s\033[0m\n' \
-    "$(count_files "$DATA/events" '*.md')" "$(event_files "$(today)" | wc -l | tr -d ' ')" "$(count_files "$DATA/notes" '*.md')" "$(count_tasks ' ')"
+    "$(count_files "$DATA/events" '*.md')" "$(event_files "$(today)" | wc -l | tr -d ' ')" "$(count_notes)" "$(count_tasks ' ')"
 }
 bar() { # LABEL VALUE MAX COLOR
   local n=0 s=""
@@ -43,7 +44,7 @@ stats_categories() {
   title "Hours per category (rounded)"
   while IFS='|' read -r name col; do echo "$name|$(printf '%s\n' "$t" | awk -F'|' -v c="$name" '$4==c{split($2,a,":");split($3,b,":");h+=(b[1]*60+b[2]-a[1]*60-a[2])/60} END{printf "%.0f",h}')|$col"; done < "$CATS" | bars
   title "Notes per category"
-  { cut -d'|' -f1 "$CATS"; echo quick; } | while IFS= read -r name; do echo "$name|$(find "$DATA/notes" -type f -path "*/$name/*" | wc -l | tr -d ' ')|38;5;80"; done | bars
+  { cut -d'|' -f1 "$CATS"; echo quick; } | while IFS= read -r name; do echo "$name|$(nfind -type f -ipath "*/$name/*" | wc -l | tr -d ' ')|38;5;80"; done | bars
 }
 stats_timeline() {
   local t m; t=$(events_table)
@@ -53,7 +54,7 @@ stats_timeline() {
 stats_activity() {
   local m
   title "Notes per month"
-  for m in $(last_months); do echo "$m|$(find "$DATA/notes" -type f -path "*/notes/$m-*" | wc -l | tr -d ' ')|38;5;114"; done | bars
+  for m in $(last_months); do echo "$m|$(nfind -type f -name "$m-*" | wc -l | tr -d ' ')|38;5;114"; done | bars
 }
 stats_weekdays() {
   local t i; t=$(events_table)

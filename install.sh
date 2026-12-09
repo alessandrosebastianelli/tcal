@@ -14,12 +14,19 @@ pkg() {
 }
 CONF="$HOME/.config/tcal/config"; mkdir -p "$(dirname "$CONF")" "$HOME/.local/bin" "$HOME/.local/share/tcal"
 if [ ! -f "$CONF" ]; then
-  read -r -p "Data folder [$HOME/tcal-data]: " DIR; DIR="${DIR:-$HOME/tcal-data}"; DIR="${DIR/#\~/$HOME}"
-  { printf 'DATA=%q\n' "$DIR"
+  V=""
+  if yes_ "Keep your data and notes in an Obsidian vault (tags, hub notes and links; your vault sync is the backup)?"; then
+    read -r -p "Vault folder [$HOME/Documents/tcal-vault]: " V; V="${V:-$HOME/Documents/tcal-vault}"; V="${V/#\~/$HOME}"
+    DIR="$V/TCAL"
+  else
+    read -r -p "Data folder [$HOME/tcal-data]: " DIR; DIR="${DIR:-$HOME/tcal-data}"; DIR="${DIR/#\~/$HOME}"
+  fi
+  { printf 'DATA=%q\n' "$DIR"; [ -n "$V" ] && printf 'VAULT_DIR=%q\n' "$V"
     echo 'REMIND_DEFAULT=15'; echo 'OLLAMA_MODEL=qwen2.5:1.5b'
     echo '#WHISPER_BIN=whisper-cli'; echo '#MIC_DEVICE=""'; echo '#SYSTEM_DEVICE=""'; } > "$CONF"
 fi
 . "$CONF"
+[ -n "${VAULT_DIR:-}" ] && DATA="$VAULT_DIR/TCAL"
 chmod +x "$SRC/tcal"
 case "$(uname -s)" in
   # Git Bash turns a link into a plain copy, which cannot find its lib folder: use a small launcher.
@@ -75,7 +82,8 @@ if have ollama; then
   fi
 else echo "Ollama not found (optional): https://ollama.com/download"; fi
 
-if have git && yes_ "Use Git for the data folder?"; then
+if [ -n "${VAULT_DIR:-}" ]; then echo "Obsidian vault: $VAULT_DIR (tcal does not use its own Git; sync the vault as you already do)."
+elif have git && yes_ "Use Git for the data folder?"; then
   [ -d "$DATA/.git" ] || { git -C "$DATA" init -q && git -C "$DATA" symbolic-ref HEAD refs/heads/main; }
   if ! git -C "$DATA" remote get-url origin >/dev/null 2>&1; then
     read -r -p "Private remote URL (empty to skip): " URL; [ -n "$URL" ] && git -C "$DATA" remote add origin "$URL"

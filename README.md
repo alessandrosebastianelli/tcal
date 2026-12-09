@@ -20,6 +20,7 @@ Images are rendered from the program output with demo data.
 - Task list built from the actions in your notes
 - Note export to PDF, Word, OpenDocument, PowerPoint, HTML and text
 - Optional password encryption of notes (GnuPG, AES256)
+- Obsidian vault mode: notes sorted by calendar and template, #tcal tags, hub notes linked at every level
 - Click the calendar names to hide/show calendars in the views
 - Choose the transcription (whisper) and summary (Ollama) models from the Settings menu
 - Meeting "mix": type notes while recording and get one note with your text, summary and transcript
