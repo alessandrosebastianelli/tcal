@@ -3,9 +3,15 @@
 ## 1. Installation
     bash install.sh
 
-The installer asks before each optional step: data folder (first run only), PATH, gpg, ffmpeg,
-whisper.cpp and its model, the Ollama model, Git for the data folder, and reminders.
-It is safe to run again. Open a new terminal afterwards.
+The installer asks before each step, every time you run it:
+1. where to keep your data: an Obsidian vault, a folder with Git, or a plain folder (and "keep the current setting" when
+   a configuration already exists; choosing the vault then offers to move your data into it);
+2. the text editor, PATH, gpg, ffmpeg and the export tools;
+3. speech-to-text: whisper.cpp, then a menu to choose the transcription model (downloaded for you);
+4. Ollama: it offers to start the server, then a menu with the installed and suggested summary models (downloaded for you);
+5. Git for the data folder (not in vault mode), and reminders with the 08:30 agenda.
+Models can be changed later from Settings (`tcal whisper-model`, `tcal summary-model`). It is safe to run again.
+Open a new terminal afterwards.
 
 ## 2. Interface
 Run `tcal`. It opens on the week view, shown in columns (rows on very narrow terminals).
@@ -295,7 +301,7 @@ Renaming a category does not move existing note folders.
 
 ### Obsidian vault
 If you keep your notes in Obsidian, tcal can use a vault instead of its own data folder: `tcal vault /path/to/vault`
-(or answer yes to the question of `install.sh`; also in Settings, "Obsidian vault"). To go back: `tcal vault off`.
+(or choose the vault in `install.sh`; also in Settings, "Obsidian vault"). To go back: `tcal vault off`.
 In this mode:
 
 - Everything lives in a mother folder `TCAL/` inside the vault: events, templates, categories and the notes.
@@ -303,9 +309,10 @@ In this mode:
   its own as soon as you add it in the Categories menu; renaming a calendar renames the folder and fixes links and tags.
 - A note goes to `TCAL/<CALENDAR>/<template>/YYYY/MM/DD/`, for example `TCAL/WORK/meeting-notes/2026/12/09/2026-12-09_weekly-sync.md`.
   The calendar is the category of the note (WORK, PERSONAL...); the folder is the template it was made from
-  (the "meeting" template gives `meeting-notes`, a recording gives `recordings`, quick notes go to `INBOX/quick`).
+  (the "meeting" template gives `meeting-notes`, a recording gives `recordings`, quick notes go to `INBOX/quick`),
+  then year, month and day.
 - The same rule holds for everything: events, notes, recordings (`TCAL/audio/2026/12/09/`) and quick notes (`INBOX/quick/2026/12/09/`). Whatever is out of place is moved back by tcal at the next command (the date in the file name or front matter decides), and the event links to moved notes are updated.
-- Every note starts with the tags `#tcal #tcal/work #tcal/work/meeting-notes` and an `Up:` link to its folder.
+- Every note starts with the tags `#tcal #tcal/work #tcal/work/meeting-notes` and an `Up:` link to the hub of its day.
 - Every folder has a **hub note** named like the folder (`WORK/WORK.md`, `WORK/meeting-notes/WORK-meeting-notes.md`, then `...-2026`, `...-2026-12`, `...-2026-12-09`; below the calendar the name is prefixed with the parent's, so every hub is unique in the graph):
   it links the level above and lists what is inside, notes included, automatically. `TCAL/TCAL.md` is the top.
   Links are written with the full path (`[[TCAL/WORK/WORK|WORK]]`), so they stay unambiguous in a big vault.
@@ -313,10 +320,11 @@ In this mode:
   `#tcal #tcal/work #tcal/work/events` and an `Up:` link to the day hub. The hubs chain WORK > WORK-events >
   WORK-events-2026 > WORK-events-2026-12 > WORK-events-2026-12-09. Changing an event's calendar or date moves the file.
 - Events imported from Google Calendar go to `TCAL/<CALENDAR>/events/gcal/` without tags or hubs, to keep the graph clean.
-- `tcal vault rebuild` recreates every hub, tag and link and moves misplaced events (use it after updating from an older version).
+- `tcal vault rebuild` recreates every hub, tag and link and moves misplaced events, notes and recordings (use it after updating from an older version).
 - tcal does **not** use its own Git (auto-commit, sync, history) any more: your vault sync is the backup. Audio
-  recordings stay in `TCAL/audio/`, which `TCAL/.gitignore` keeps out of Git; remove that line if you want them synced.
-- `tcal vault /path` on an existing installation offers to move your data into `TCAL/` and to sort the old notes into the
+  recordings stay in `TCAL/audio/`; `TCAL/.gitignore` (created by tcal) keeps `audio/` and `*/events/gcal/` out of Git, remove
+  the line if you want them in your vault's Git.
+- `tcal vault /path` on an existing installation offers to move your data into `TCAL/` and to sort the old notes and events into the
   new folders. Encrypted notes are moved but get no tags (they cannot be edited).
 
 ### Moving the data folder
@@ -386,7 +394,7 @@ Notes:
 
 ### Reset only the settings
     mv ~/.config/tcal/config ~/.config/tcal/config.old
-    bash install.sh     # asks for the data folder again
+    bash install.sh     # asks for the data location and the models again
 
 ## 13. Troubleshooting
 | Problem | Fix |
