@@ -15,6 +15,32 @@ check "invalid date" "Invalid date" "$(t day 2027-02-29 2>&1)"
 check "add event" "Saved:" "$(echo | t add "Secret meeting" 2099-03-02 10:00 11:00 work)"
 check "overlap warning" "WARNING" "$(echo | t add "Other" 2099-03-02 10:30 11:30 family)"
 check "list" "Secret meeting" "$(t list 2099-03-02)"
+# hide/show calendars from the views (legend click) and text-only blocks
+VT=$(cd "$T" && TCAL_HOME="$OLDPWD" "$BASH" -c '
+  cd "$TCAL_HOME"
+  for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync gcal ui; do . lib/$f.sh; done
+  mkdir -p "$DATA/.state"; theme_categories; IN_UI=1
+  echo "A:$(event_list 2099-03-02 | wc -l | tr -d " ")"
+  legend_toggle work; echo "H:$HIDE_CATS"; echo "B:$(event_list 2099-03-02 | grep -c Secret)"
+  echo "C:$(grep -c "^HIDE_CATS" "$CONF")"
+  echo "L:$(legend_at 2 "$(legend | sed $'"'"'s/\033\[[0-9;]*m//g'"'"')")"
+  legend_toggle work; echo "D:[$HIDE_CATS]"; echo "E:$(event_list 2099-03-02 | grep -c Secret)"
+  legend_solo family; echo "S:$HIDE_CATS"; legend_solo family; echo "R:[$HIDE_CATS]"
+  GD=(2099-03-02); LO=540; HI=720; STEP=30; COLW=20; CELLS=(); grid_column 0 2099-03-02 6
+  echo "G0:$(printf "%s" "${CELLS[2]}" | sed $'"'"'s/\033\[[0-9;]*m//g'"'"')"
+  echo "G1:$(printf "%s" "${CELLS[3]}" | sed $'"'"'s/\033\[[0-9;]*m//g'"'"')"
+' 2>&1)
+check "list shows event" "B:0" "$VT"
+check "hidden saved" "H:work" "$VT"
+check "hidden in config" "C:1" "$VT"
+check "legend click name" "L:work" "$VT"
+check "toggle back" "D:[]" "$VT"
+check "event visible again" "E:1" "$VT"
+check "solo" "S:work" "$VT"
+check "solo again shows all" "R:[]" "$VT"
+check "block shows title" "G0: Secret" "$VT"
+check "long title wraps" "G1: eting" "$VT"
+refute "block has no time" "10:00-11:00" "$VT"
 out=$(t slots 2099-03-02 txt </dev/null)
 check "free before events" "Monday 2099-03-02: 09:00-10:00" "$out"
 check "free around lunch" "11:30-13:00, 14:00-18:00" "$out"
@@ -62,6 +88,52 @@ printf '#!/bin/bash\necho "[00:00:01.000 --> 00:00:03.000]   hello team"\n' > "$
 printf '#!/bin/bash\necho "- my typed note" >> "$1"; sleep 1\n' > "$T/fbin/fakeeditor"
 chmod +x "$T/fbin/"*; touch "$T/model.bin"
 printf 'WHISPER_BIN=whisper-cli\nWHISPER_MODEL=%s\nEDITOR_CMD=fakeeditor\n' "$T/model.bin" > "$T/mixconf"
+# model menus, summary context, Windows device menus (all with fakes)
+mkdir -p "$T/mbin" "$T/wbin"
+cat > "$T/mbin/ollama" <<'E'
+#!/bin/bash
+case "$1" in
+  list) printf 'NAME ID SIZE MODIFIED\nqwen2.5:1.5b abc 1GB now\n' ;;
+  create) echo "$*" >> "$MLOG"; cat "$4" >> "$MLOG" ;;
+  pull) echo "pull $2" >> "$MLOG" ;;
+  run) echo "run $2" >> "$MLOG"; cat > "$MLOG.in"; echo "### Summary fake" ;;
+esac
+E
+printf '#!/bin/bash\nout=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && { out="$2"; shift; }; shift; done; echo MODEL > "$out"\n' > "$T/mbin/curl"
+chmod +x "$T/mbin/"*
+MM=$(cd "$T" && TCAL_HOME="$OLDPWD" MLOG="$T/mlog" PATH="$T/mbin:$PATH" TCAL_CONFIG="$T/mconf" "$BASH" -c '
+  cd "$TCAL_HOME"; for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync gcal ui; do . lib/$f.sh; done
+  WHISPER_MODEL="$T/wm/ggml-base.bin"; export T="'"$T"'"; WHISPER_MODEL="$T/wm/ggml-base.bin"
+  whisper_menu <<< $'"'"'5\ny'"'"' >/dev/null; echo "W:$WHISPER_MODEL"; ls "$T/wm"
+  ollama_menu <<< $'"'"'3\ny'"'"' >/dev/null; echo "O:$OLLAMA_MODEL"
+  echo "N:$(ollama_ctx_model qwen2.5:7b)"
+  printf "short transcript\n" | ollama run x >/dev/null
+' 2>&1)
+check "whisper model chosen" "W:$T/wm/ggml-large-v3-turbo-q5_0.bin" "$MM"
+check "whisper model downloaded" "ggml-large-v3-turbo-q5_0.bin" "$MM"
+check "ollama model pulled" "pull llama3.2:3b" "$(cat "$T/mlog")"
+check "ollama model saved" "O:llama3.2:3b" "$MM"
+check "big context copy" "PARAMETER num_ctx 16384" "$(cat "$T/mlog")"
+check "context copy name" "N:tcal-ctx-qwen2.5-7b" "$MM"
+cat > "$T/wbin/uname" <<'E'
+#!/bin/bash
+echo MINGW64_NT
+E
+printf '#!/bin/bash\ncat >&2 <<X\n[in#0 @ 0x1] "Microphone (Trust)" (audio)\n[in#0 @ 0x1] "Stereo Mix (Realtek)" (audio)\nX\n' > "$T/wbin/ffmpeg"
+chmod +x "$T/wbin/"*
+WM=$(cd "$T" && TCAL_HOME="$OLDPWD" PATH="$T/wbin:$PATH" TCAL_CONFIG="$T/wconf" "$BASH" -c '
+  cd "$TCAL_HOME"; for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync gcal ui; do . lib/$f.sh; done
+  pick_mic <<< 1 >/dev/null; echo "M:$MIC_NOW"
+  pick_sys <<< 2 >/dev/null; echo "S:$SYS_NOW"
+  pick_sys <<< "" >/dev/null; echo "S2:$SYS_NOW"
+  pick_sys <<< 1 >/dev/null; echo "S3:[$SYS_NOW]"
+  pick_sys <<< 0 >/dev/null; echo "S4:[$SYS_NOW]"
+' 2>&1)
+check "windows mic menu" "M:Microphone (Trust)" "$WM"
+check "windows system menu" "S:Stereo Mix (Realtek)" "$WM"
+check "system device remembered" "S2:Stereo Mix (Realtek)" "$WM"
+check "same device refused" "S3:[]" "$WM"
+check "none option" "S4:[]" "$WM"
 MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
 check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"
 check "mix has transcript" "Me: hello team" "$(cat "$TCAL_DATA/$MIXNOTE")"

@@ -2,6 +2,15 @@
 cat_color() { awk -F'|' -v c="$1" '$1==c{print $2;f=1} END{if(!f)print "38;5;252"}' "$CATS"; }
 cat_exists() { awk -F'|' -v c="$1" '$1==c{f=1} END{exit !f}' "$DATA/categories"; }
 # All event files, chronological (file names start with date and time).
+# Like event_files, but in the interface it skips the calendars hidden from the views (HIDE_CATS="a|b").
+view_files() {
+  if [ -z "${IN_UI:-}" ] || [ -z "${HIDE_CATS:-}" ]; then event_files "$@"; return; fi
+  local a=() f; while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "$@")
+  [ ${#a[@]} -gt 0 ] || return 0
+  awk -v h="$HIDE_CATS" 'BEGIN{n=split(h,x,"|");for(i=1;i<=n;i++)H[x[i]]=1}
+    FNR==1{c="";k=0} /^---\r?$/{k++} k==1&&/^category:/{c=$0;sub(/^category: */,"",c);sub(/\r$/,"",c)}
+    k==2&&!(FILENAME in s){s[FILENAME]=1; if(!(c in H))print FILENAME}' "${a[@]}"
+}
 event_files() { local f; for f in "$DATA"/events/*/${1:-}*.md; do [ -f "$f" ] && echo "$f"; done; }
 # Read the front matter once, without starting external programs.
 load_event() {
@@ -14,20 +23,20 @@ event_line() {
   load_event "$1"
   printf '%s %s-%s \033[%sm[%s] %s\033[0m\n' "$E_date" "$E_start" "$E_end" "$(cat_color "$E_category")" "$E_category" "$E_title"
 }
-event_list() { local f n=0; while IFS= read -r f; do event_line "$f"; n=1; done < <(event_files "${1:-}"); [ $n = 1 ] || echo "No events."; }
+event_list() { local f n=0; while IFS= read -r f; do event_line "$f"; n=1; done < <(view_files "${1:-}"); [ $n = 1 ] || echo "No events."; }
 # Remember the event under the mouse, so that it opens without asking.
 clicked_event() { # DATE START TITLE
   local f; CLICKED=""
   while IFS= read -r f; do
     load_event "$f"; [ "$E_start" = "$2" ] && [ "$E_title" = "$3" ] && { CLICKED="$f"; return 0; }
-  done < <(event_files "$1")
+  done < <(view_files "$1")
 }
 event_pick() {
   local d f; local a=()
   if [ -n "${CLICKED:-}" ] && [ -f "$CLICKED" ]; then PICK="$CLICKED"; event_line "$PICK"; return 0; fi
   if [ -n "${IN_UI:-}" ]; then d="${CUR}"; else ask d "Date (YYYY-MM-DD, 'all' for every event)" "${1:-$(today)}"; fi
   [ "$d" = all ] && d=""
-  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "$d")
+  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(view_files "$d")
   [ ${#a[@]} -gt 0 ] || { echo "No events."; return 1; }
   if [ -n "${IN_UI:-}" ] && [ ${#a[@]} -eq 1 ]; then PICK="${a[0]}"; return 0; fi
   choose "${a[@]}"

@@ -6,30 +6,57 @@ ff_input() { # DEVICE -> array FF
     *) FF=(-f pulse -i "${1:-default}") ;;
   esac
 }
+# On Windows the other participants' device was just chosen from the menu: no need to ask again.
+want_sys() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; esac; confirm "Also record system audio (other participants)?"; }
+# Windows: list the audio devices (DirectShow) into DEVS.
+dshow_devices() {
+  local a; DEVS=()
+  while IFS= read -r a; do [ -n "$a" ] && DEVS[${#DEVS[@]}]="$a"; done < <(ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | tr -d '\r' | sed -n 's/^.*"\(.*\)" (audio).*$/\1/p')
+}
 # Windows: choose the microphone at recording time (a configured MIC_DEVICE wins). Sets MIC_NOW.
 pick_mic() {
   MIC_NOW="$MIC_DEVICE"
   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) return 0 ;; esac
   [ -n "$MIC_NOW" ] && return 0
-  local devs=() a i c def=1
-  while IFS= read -r a; do [ -n "$a" ] && devs+=("$a"); done < <(ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | tr -d '\r' | sed -n 's/^.*"\(.*\)" (audio).*$/\1/p')
-  [ ${#devs[@]} -gt 0 ] || { echo "No microphone found."; return 1; }
-  echo "Microphones:"
-  for i in "${!devs[@]}"; do [ "${devs[$i]}" = "${MIC_LAST:-}" ] && def=$((i+1)); echo "  $((i+1))) ${devs[$i]}"; done
+  local i c def=1 DEVS
+  dshow_devices
+  [ ${#DEVS[@]} -gt 0 ] || { echo "No microphone found."; return 1; }
+  echo "Microphone (your voice):"
+  for i in "${!DEVS[@]}"; do [ "${DEVS[$i]}" = "${MIC_LAST:-}" ] && def=$((i+1)); echo "  $((i+1))) ${DEVS[$i]}"; done
   printf 'Choose [%s]: ' "$def"; read -r c; c=${c:-$def}
   case "$c" in ''|*[!0-9]*) echo "Invalid choice."; return 1 ;; esac
-  [ "$c" -ge 1 ] && [ "$c" -le ${#devs[@]} ] || { echo "Invalid choice."; return 1; }
-  MIC_NOW="${devs[$((c-1))]}"; set_conf MIC_LAST "$MIC_NOW"
+  [ "$c" -ge 1 ] && [ "$c" -le ${#DEVS[@]} ] || { echo "Invalid choice."; return 1; }
+  MIC_NOW="${DEVS[$((c-1))]}"; set_conf MIC_LAST "$MIC_NOW"
+}
+# Windows: choose the device that carries the other participants (Stereo Mix, a virtual cable...), or none.
+# Sets SYS_NOW. Elsewhere SYSTEM_DEVICE is used as it is.
+pick_sys() {
+  SYS_NOW="$SYSTEM_DEVICE"
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) return 0 ;; esac
+  [ -n "$SYS_NOW" ] && return 0
+  local i c def=0 DEVS
+  dshow_devices
+  echo "Other participants (what you hear in the headphones):"
+  echo "  0) none: record only my microphone"
+  for i in "${!DEVS[@]}"; do [ "${DEVS[$i]}" = "${SYS_LAST:-}" ] && def=$((i+1)); echo "  $((i+1))) ${DEVS[$i]}"; done
+  printf 'Choose [%s]: ' "$def"; read -r c; c=${c:-$def}
+  case "$c" in ''|*[!0-9]*) echo "Invalid choice."; return 1 ;; esac
+  [ "$c" -le ${#DEVS[@]} ] || { echo "Invalid choice."; return 1; }
+  if [ "$c" = 0 ]; then SYS_NOW=""; set_conf SYS_LAST ""
+  else SYS_NOW="${DEVS[$((c-1))]}"; set_conf SYS_LAST "$SYS_NOW"
+    [ "$SYS_NOW" = "$MIC_NOW" ] && { echo "That is the microphone: choose another device or none."; SYS_NOW=""; return 1; }
+  fi
 }
 record() {
   have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
   echo "Reminder: tell all participants that the meeting is being recorded."
   confirm "Do you have their consent / are you alone?" || return 0
   pick_mic || return 1
-  local stamp base sys="$SYSTEM_DEVICE" pid=""
+  pick_sys || return 1
+  local stamp base sys="$SYS_NOW" pid=""
   stamp=$(date +%Y-%m-%d_%H%M%S); base="$DATA/audio/$stamp"
   if [ -z "$sys" ] && [ "$(uname -s)" = Linux ] && have pactl; then sys="$(pactl get-default-sink 2>/dev/null).monitor"; [ "$sys" = .monitor ] && sys=""; fi
-  confirm "Also record system audio (other participants)?" || sys=""
+  want_sys || sys=""
   if [ -n "$sys" ]; then
     ff_input "$sys" || return 1
     ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.system.wav" & pid=$!
@@ -42,10 +69,80 @@ record() {
   if [ -n "$pid" ] && [ -s "$base.system.wav" ]; then process_audio "$base.mic.wav" "$base.system.wav"; else process_audio "$base.mic.wav"; fi
 }
 # transcribe WAV SPEAKER [-tr] -> "[time] Speaker: text"
+whisper_threads() { local n; n=$(nproc 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-4}"); [ "$n" -gt 8 ] && n=8; [ "$n" -ge 1 ] 2>/dev/null || n=4; echo "$n"; }
 transcribe() {
   local out
-  out=$("$WHISPER_BIN" -m "$WHISPER_MODEL" -l "$LANG_A" ${3:-} -f "$1" 2>/dev/null) || return 1
+  # -mc 0: no text carried from one segment to the next (avoids loops and invented sentences);
+  # -bs 5: beam search, slower but noticeably more accurate.
+  out=$("$WHISPER_BIN" -m "$WHISPER_MODEL" -l "$LANG_A" -t "$(whisper_threads)" -mc 0 -bs 5 ${3:-} -f "$1" 2>/dev/null) || return 1
   printf '%s\n' "$out" | awk -v s="$2" '/^\[[0-9]/{t=substr($0,2,8); sub(/^[^]]*\] */,""); if($0!="") print "["t"] "s": "$0}'
+}
+# Ollama reads only 2-4k tokens by default and silently drops the rest of a long transcript.
+# We run the summary on a copy of the model with a larger context (OLLAMA_CTX, default 16384).
+ollama_ctx_model() { # MODEL -> model name to run
+  local m="$1" n mf
+  n="tcal-ctx-$(printf '%s' "$m" | tr ':/' '--')"
+  if ollama list 2>/dev/null | awk '{print $1}' | grep -qx "$n:latest"; then printf '%s' "$n"; return 0; fi
+  mf=$(mktemp "${TMPDIR:-/tmp}/modelfile.XXXXXX") || { printf '%s' "$m"; return 0; }
+  printf 'FROM %s\nPARAMETER num_ctx %s\n' "$m" "${OLLAMA_CTX:-16384}" > "$mf"
+  if ollama create "$n" -f "$mf" >/dev/null 2>&1; then printf '%s' "$n"; else printf '%s' "$m"; fi
+  rm -f "$mf"
+}
+# Choose the transcription model (downloads it when missing). Bigger = more accurate and slower.
+whisper_menu() {
+  local dir cur l name size note f items=() mark PICK
+  dir=$(dirname "$WHISPER_MODEL"); cur=$(basename "$WHISPER_MODEL" .bin); cur=${cur#ggml-}
+  while IFS='|' read -r name size note; do
+    mark=""; [ -f "$dir/ggml-$name.bin" ] && mark=" [installed]"; [ "$name" = "$cur" ] && mark="$mark [in use]"
+    printf -v l '%-20s %-8s %s%s' "$name" "$size" "$note" "$mark"; items[${#items[@]}]="$l"
+  done <<'M'
+tiny|75 MB|fastest, rough
+base|142 MB|fast, fair for clear voices
+small|466 MB|good, a sensible minimum for meetings
+medium|1.5 GB|very good, slow on a laptop
+large-v3-turbo-q5_0|574 MB|best quality for its size (recommended)
+large-v3-turbo|1.6 GB|best quality
+M
+  echo "Transcription model (bigger = more accurate, slower):"
+  choose "${items[@]}" || return 0
+  name=${PICK%% *}; size=$(printf '%s' "$PICK" | awk '{print $2" "$3}'); f="$dir/ggml-$name.bin"
+  if [ ! -f "$f" ]; then
+    have curl || { echo "curl is needed to download the model."; return 1; }
+    confirm "Download $name ($size)?" || return 0
+    mkdir -p "$dir"
+    curl -fL --progress-bar -o "$f.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$name.bin" && mv "$f.part" "$f" || { rm -f "$f.part"; echo "Download failed."; return 1; }
+  fi
+  set_conf WHISPER_MODEL "$f"; echo "Transcription model: $name"
+}
+# Choose the model that writes the summary (installed ones first, then suggestions to download).
+ollama_menu() {
+  have ollama || { echo "Ollama is not installed."; return 1; }
+  local installed name size note items=() l mark PICK sel
+  installed=$(ollama list 2>/dev/null | awk 'NR>1{print $1}' | grep -v '^tcal-ctx-')
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue; mark=""; [ "$name" = "$OLLAMA_MODEL" ] && mark=" [in use]"
+    printf -v l '%-22s %s%s' "$name" "(installed)" "$mark"; items[${#items[@]}]="$l"
+  done <<< "$installed"
+  while IFS='|' read -r name size note; do
+    printf '%s\n' "$installed" | grep -qx "$name" && continue
+    printf -v l '%-22s %-9s %s' "$name" "~$size" "$note"; items[${#items[@]}]="$l"
+  done <<'M'
+qwen2.5:3b|1.9 GB|small, fast, much better than 1.5b
+llama3.2:3b|2 GB|small, fast
+gemma3:4b|3.3 GB|good quality
+qwen2.5:7b|4.7 GB|very good, needs about 8 GB of free RAM
+llama3.1:8b|4.9 GB|very good, needs about 8 GB of free RAM
+gemma3:12b|8.1 GB|best, needs about 12 GB of free RAM
+M
+  echo "Summary model (bigger = better summaries, slower):"
+  choose "${items[@]}" || return 0
+  sel=${PICK%% *}
+  if ! printf '%s\n' "$installed" | grep -qx "$sel"; then
+    confirm "Download $sel?" || return 0
+    ollama pull "$sel" || { echo "Download failed (is the server running? try: ollama serve)."; return 1; }
+  fi
+  set_conf OLLAMA_MODEL "$sel"; echo "Summary model: $sel"
+  ollama_ctx_model "$sel" >/dev/null
 }
 process_audio() {
   have ffmpeg && have "$WHISPER_BIN" && [ -f "$WHISPER_MODEL" ] || { echo "ffmpeg, $WHISPER_BIN or model missing. Audio kept; run install.sh, then: tcal process FILE"; return 1; }
@@ -57,14 +154,15 @@ process_audio() {
   echo "Transcribing, this can take a while..."
   for f in "$@"; do
     if [ $i = 0 ]; then who=Me; else who=Others; fi
-    w="$tmp/$i.wav"; ffmpeg -nostdin -loglevel error -y -i "$f" -ac 1 -ar 16000 "$w" || { rm -rf "$tmp"; return 1; }
+    w="$tmp/$i.wav"; ffmpeg -nostdin -loglevel error -y -i "$f" -ac 1 -ar 16000 -af "highpass=f=80,dynaudnorm=f=250:g=15" "$w" || { rm -rf "$tmp"; return 1; }
     transcribe "$w" $who >> "$tmp/orig" || { echo "Transcription failed. Audio kept."; rm -rf "$tmp"; return 1; }
     [ "$LANG_A" = en ] || transcribe "$w" $who -tr >> "$tmp/en"
     i=$((i+1))
   done
   orig=$(sort "$tmp/orig"); [ -f "$tmp/en" ] && en=$(sort "$tmp/en")
   if have ollama && confirm "Generate summary, actions and questions with Ollama ($OLLAMA_MODEL)?"; then
-    summary=$({ echo "You write meeting minutes in English. Use only facts from the transcript below. Output Markdown with the headings: ### Summary, ### Decisions, ### Actions (as '- [ ] task (@owner, due: date)'), ### Open Questions. Write 'none' if nothing applies."; echo; printf '%s\n' "${en:-$orig}"; } | ollama run "$OLLAMA_MODEL" 2>/dev/null) || summary=""
+    local instr="You write meeting minutes in English from an automatic transcript that may contain recognition errors. Use only facts that are in the transcript; never invent names, dates or decisions. Output Markdown with the headings: ### Summary, ### Decisions, ### Actions (as '- [ ] task (@owner, due: date)'), ### Open Questions. Write 'none' if nothing applies."
+    summary=$({ echo "$instr"; echo; echo "TRANSCRIPT:"; printf '%s\n' "${en:-$orig}"; echo; echo "END OF TRANSCRIPT."; echo "$instr"; } | ollama run "$(ollama_ctx_model "$OLLAMA_MODEL")" 2>/dev/null) || summary=""
     [ -n "$summary" ] || echo "Ollama failed; skipping summary."
   fi
   local note
@@ -128,10 +226,11 @@ record_bg() {
   echo "Reminder: tell all participants that the meeting is being recorded."
   confirm "Do you have their consent / are you alone?" || return 1
   pick_mic || return 1
-  local stamp base sys="$SYSTEM_DEVICE" i
+  pick_sys || return 1
+  local stamp base sys="$SYS_NOW" i
   stamp=$(date +%Y-%m-%d_%H%M%S); base="$DATA/audio/$stamp"; mkdir -p "$DATA/audio"
   if [ -z "$sys" ] && [ "$(uname -s)" = Linux ] && have pactl; then sys="$(pactl get-default-sink 2>/dev/null).monitor"; [ "$sys" = .monitor ] && sys=""; fi
-  [ -n "$sys" ] && { confirm "Also record system audio (other participants)?" || sys=""; }
+  [ -n "$sys" ] && { want_sys || sys=""; }
   REC_PIDS=(); REC_FILES=()
   ff_input "$MIC_NOW" || { echo "Set MIC_DEVICE in $CONF"; return 1; }
   ffmpeg -nostdin -loglevel error "${FF[@]}" -ac 1 -ar 16000 "$base.mic.wav" & REC_PIDS[0]=$!; REC_FILES[0]="$base.mic.wav"

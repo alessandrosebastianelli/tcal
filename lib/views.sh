@@ -2,7 +2,7 @@
 # Cache "date color" pairs once per view to keep rendering fast.
 load_marks() {
   local f; local a=()
-  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "${1:-}")
+  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(view_files "${1:-}")
   MARKS=" "; [ ${#a[@]} -gt 0 ] || return 0
   MARKS=" $(awk -F': *' 'FNR==NR{split($0,c,"|");col[c[1]]=c[2];next} FNR==1{d=""} /^date:/{d=$2} /^category:/&&d!=""{if(!(d in s)){s[d]=1;printf "%s=%s ",d,($2 in col?col[$2]:"38;5;252")} d=""}' "$CATS" "${a[@]}")"
 }
@@ -27,7 +27,39 @@ month_grid() {
   done
   if [ $col -gt 0 ]; then for ((;col<7;col++)); do line="$line    "; done; echo "$line"; fi
 }
-legend() { awk -F'|' '{printf "\033[%sm%s\033[0m  ",$2,$1} END{print ""}' "$CATS"; }
+# Calendar legend. Click a name to hide or show that calendar; right click shows only that one.
+legend() {
+  awk -F'|' -v h="${HIDE_CATS:-}" 'BEGIN{n=split(h,x,"|");for(i=1;i<=n;i++)H[x[i]]=1}
+    {if($1 in H)printf "\033[2;9m%s\033[0m  ",$1; else printf "\033[%sm%s\033[0m  ",$2,$1} END{print ""}' "$CATS"
+}
+# legend_at COLUMN LINE: name of the calendar under the click, if LINE is the legend.
+legend_at() {
+  local line="${2%"${2##*[![:space:]]}"}" name w x=1 plain="" n
+  [ -n "$line" ] || return 0
+  while IFS='|' read -r name n; do [ -n "$name" ] || continue; plain="$plain$name  "; done < "$CATS"
+  plain="${plain%"${plain##*[![:space:]]}"}"
+  [ "$line" = "$plain" ] || return 0
+  while IFS='|' read -r name n; do
+    [ -n "$name" ] || continue
+    w=${#name}; [ $1 -ge $x ] && [ $1 -lt $((x+w)) ] && { printf '%s' "$name"; return 0; }
+    x=$((x+w+2))
+  done < "$CATS"
+}
+hidden_has() { case "|${HIDE_CATS:-}|" in *"|$1|"*) return 0 ;; esac; return 1; }
+legend_toggle() { # NAME
+  local new="" c
+  if hidden_has "$1"; then
+    local IFS='|'; for c in $HIDE_CATS; do [ "$c" = "$1" ] || new="${new:+$new|}$c"; done
+  else new="${HIDE_CATS:+$HIDE_CATS|}$1"; fi
+  set_conf HIDE_CATS "$new"
+}
+legend_solo() { # NAME: show only this calendar; again to show all
+  local new="" c n only=1
+  while IFS='|' read -r c n; do [ -n "$c" ] && [ "$c" != "$1" ] && ! hidden_has "$c" && only=0; done < "$CATS"
+  if [ $only = 1 ] && ! hidden_has "$1"; then set_conf HIDE_CATS ""; return; fi
+  while IFS='|' read -r c n; do [ -n "$c" ] && [ "$c" != "$1" ] && new="${new:+$new|}$c"; done < "$CATS"
+  set_conf HIDE_CATS "$new"
+}
 view_month() { load_marks "${1:0:7}"; month_grid "$1" "$1"; echo; legend; echo; echo "Events on $1:"; event_list "$1"; }
 view_year() {
   load_marks "${1:0:4}"

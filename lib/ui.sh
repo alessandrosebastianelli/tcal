@@ -46,6 +46,10 @@ click() {
   total=$(printf '%s\n' "$SCREEN" | wc -l); rows=$(tput lines 2>/dev/null || echo 999)
   [ $total -gt $rows ] && y=$((y+total-rows))
   line=$(printf '%s\n' "$SCREEN" | sed -n "${y}p" | sed $'s/\033\\[[0-9;]*m//g')
+  # Calendar legend: click hides/shows a calendar, right click shows only that one.
+  local cal; cal=$(legend_at "$x" "$line")
+  if [ -n "$cal" ]; then if [ -n "${RIGHT:-}" ]; then legend_solo "$cal"; else legend_toggle "$cal"; fi; return; fi
+  [ -z "${RIGHT:-}" ] || return 0
   # Menu bar
   if [ $y = 1 ]; then line=$(menu_at $x); [ -n "$line" ] && NEXT=$((line+1)); return; fi
   # Footer buttons
@@ -97,7 +101,7 @@ read_input() {
     '<') while read -r -s -n1 -t 1 c; do case "$c" in M|m) break ;; *) seq="$seq$c" ;; esac; done
          [ "$c" = M ] || return
          IFS=';' read -r b x y <<< "$seq"
-         case "$b" in 0) click "$x" "$y" ;; 64) KEY='[' ;; 65) KEY=']' ;; esac ;;
+         case "$b" in 0) click "$x" "$y" ;; 2) RIGHT=1; click "$x" "$y"; RIGHT="" ;; 64) KEY='[' ;; 65) KEY=']' ;; esac ;;
   esac
 }
 ui_main() {

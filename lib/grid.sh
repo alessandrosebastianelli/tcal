@@ -3,7 +3,7 @@
 # start|end|category|title of every event of one day, ordered by start
 day_events() {
   local f; local a=()
-  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(event_files "$1")
+  while IFS= read -r f; do a[${#a[@]}]="$f"; done < <(view_files "$1")
   [ ${#a[@]} -gt 0 ] || return 0
   awk 'function out(){if(s!="")print s"|"e"|"c"|"t}
     FNR==1{out();s=e=c=t="";n=0} /^---$/{n++;next} n==1{v=$0;sub(/^[^:]*: */,"",v)
@@ -34,8 +34,8 @@ grid_setup() {
 fit() { local s="${2:0:$1}" p; printf -v p '%*s' $(($1-${#s})) ''; FIT="$s$p"; } # result in FIT
 # Fill CELLS[row*ndays+day] with the colored content of one day column.
 grid_column() { # DAY_INDEX DATE ROWS
-  local i=$1 s e c t n=0 l r k w lanes=1 line found color first last
-  local S=() E=() T=() C=() TM=() L=() END=()
+  local i=$1 s e c t n=0 l r k w tw lanes=1 line found color first last
+  local S=() E=() T=() C=() L=() END=()
   while IFS='|' read -r s e c t; do
     [ -n "$s" ] || continue
     first=$(( ($(mins "$s")-LO)/STEP )); last=$(( ($(mins "$e")-LO+STEP-1)/STEP ))
@@ -45,7 +45,7 @@ grid_column() { # DAY_INDEX DATE ROWS
     END[$l]=$last; [ $((l+1)) -gt $lanes ] && lanes=$((l+1))
     color=$(cat_color "$c")
     S[$n]=$first; E[$n]=$last; [ -n "${SEL_KEY:-}" ] && [ "$2|$s|$t" = "$SEL_KEY" ] && t="» $t"
-    T[$n]="$t"; TM[$n]="${s:0:5}-${e:0:5}"; L[$n]=$l
+    T[$n]="$t"; L[$n]=$l
     C[$n]="1;38;5;234;48;5;${color##*;}"; n=$((n+1))
   done < <(day_events "$2")
   for ((r=0;r<$3;r++)); do
@@ -60,7 +60,9 @@ grid_column() { # DAY_INDEX DATE ROWS
         if [ $(( (LO+r*STEP)%60 )) -eq 0 ]; then fit $w ""; else fit $w ""; fi
         line="$line$FIT"
       else
-        case $((r-S[found])) in 0) fit $w " ${T[$found]}" ;; 1) fit $w " ${TM[$found]}" ;; 2) fit $w " ${T[$found]:$((w-1))}" ;; *) fit $w "" ;; esac
+        # Text only (no times: the height of the block already shows them); long titles wrap.
+        tw=$((w-1)); [ $tw -lt 0 ] && tw=0
+        fit $w " ${T[$found]:$(( (r-S[found])*tw )):$tw}"
         # Border: a dark line on the top edge of the first row of every block (SGR 53, overline),
         # so that blocks that touch each other stay distinguishable and no colour is left
         # under the line. Overlapping blocks are separated by a one column gap.

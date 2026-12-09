@@ -67,6 +67,13 @@ force it with `SLOT=30` or `SLOT=60` in the config. Click a day header to select
 it, or a free slot of the selected day to add an event at that time.
 Each block has a dark line on its top edge (terminal "overline" attribute), so events that touch each other stay
 distinguishable. A terminal without overline support simply shows no line.
+Blocks show the title only (the height of the block already tells the time); a long title continues on the next rows.
+
+### Showing and hiding calendars
+The calendar names (categories) below the views are buttons. **Click a name to hide or show** that calendar in the
+views, like in Google Calendar or GNOME Calendar: a hidden name is dimmed and struck through. **Right click** a name to
+show only that calendar; right click it again to show all of them. The choice is saved (`HIDE_CATS` in the config).
+Hiding only affects what the views list: reminders, exports and statistics still use every event.
 
 ### Going back
 `Esc` leaves any menu, question or list and returns to the main screen; `Ctrl+C` stops a running
@@ -209,7 +216,25 @@ optionally, an Ollama summary marked as generated. Check them before relying on 
 
 - Linux: system audio is detected through PulseAudio/PipeWire.
 - macOS: install a loopback driver (for example BlackHole) and set `SYSTEM_DEVICE`.
-- Windows: tcal lists your microphones every time you record and remembers the last one you chose (just press Enter). To skip the menu, set `MIC_DEVICE`. For other participants' voices set `SYSTEM_DEVICE` (`ffmpeg -list_devices true -f dshow -i dummy`).
+- Windows: every time you record, tcal asks for two devices and remembers your last choice (press Enter to keep it):
+  your **microphone**, and the device that carries **the other participants**. Windows applications do not expose
+  what you hear unless a device offers it: enable "Stereo Mix" (Sound settings, Recording tab, right click, show
+  disabled devices, enable) or install a virtual audio cable, and it will appear in the list. Without it only your own voice
+  is recorded ("0) none"). To skip the menus set `MIC_DEVICE` and `SYSTEM_DEVICE` (`ffmpeg -list_devices true -f dshow -i dummy`).
+
+### Quality: transcription and summary models
+Accuracy depends mostly on the models. Choose them from **Settings** (or `tcal whisper-model` and `tcal summary-model`):
+
+- **Transcription (whisper)**: `tiny`, `base`, `small`, `medium`, `large-v3-turbo-q5_0` (recommended) and
+  `large-v3-turbo`. tcal downloads the model you pick. `base` is fast but misses a lot; use `small` or better for meetings.
+- **Summary (Ollama)**: the menu lists the models you have and suggests bigger ones (3b, 7b, 8b, 12b), downloading
+  what you choose. Small models (1.5b) write poor summaries; 7b and above are much better but need more RAM.
+
+tcal also cleans the audio (high-pass filter and volume levelling) before transcribing, uses whisper's beam search
+and runs the summary on a copy of the model with a 16k context (`OLLAMA_CTX`), because Ollama otherwise silently
+drops the end of a long transcript. Set the spoken language (`it` or `en`) instead of `auto`, speak close to the
+microphone and check the microphone level in the system sound settings.
+
 
 ### Notes while recording: the "mix"
 Three ways to keep a meeting: a **simple note** (`n`, text only), an **audio note** (`r`, recording only, with transcript and summary)
@@ -255,6 +280,8 @@ File: `~/.config/tcal/config`
     #WHISPER_MODEL=/path/to/model.bin
     #MIC_DEVICE=""
     #SYSTEM_DEVICE=""
+    #HIDE_CATS="ieee|personal"       # calendars hidden from the views (set by clicking the legend)
+    #OLLAMA_CTX=16384
 
 ## 11. Data layout
     events/YYYY/*.md
