@@ -83,7 +83,7 @@ refute "gnome not exported" "Weekly sync" "$(t export "$T/g.ics" >/dev/null; cat
 unset GCAL_MAP
 # Meeting mix with fake ffmpeg, whisper and editor: notes + transcript end up in the same note
 mkdir -p "$T/fbin"
-printf '#!/bin/bash\nout="${@: -1}"\ncase " $* " in *volumedetect*) echo "max_volume: -20.0 dB" >&2; exit 0 ;; esac\ncase " $* " in *" pulse "*) trap '"'"'echo RIFF > "$out"; exit 0'"'"' TERM; sleep 60 & wait ;; *) echo conv > "$out" ;; esac\n' > "$T/fbin/ffmpeg"
+printf '#!/bin/bash\nout="${@: -1}"\ncase " $* " in *volumedetect*) echo "max_volume: -20.0 dB" >&2; exit 0 ;; esac\ncase " $* " in *" pulse "*|*" avfoundation "*|*" dshow "*) trap '"'"'echo RIFF > "$out"; exit 0'"'"' TERM; sleep 60 & wait ;; *) echo conv > "$out" ;; esac\n' > "$T/fbin/ffmpeg"
 printf '#!/bin/bash\necho "[00:00:01.000 --> 00:00:03.000]   hello team"\n' > "$T/fbin/whisper-cli"
 printf '#!/bin/bash\necho "- my typed note" >> "$1"; sleep 1\n' > "$T/fbin/fakeeditor"
 chmod +x "$T/fbin/"*; touch "$T/model.bin"
