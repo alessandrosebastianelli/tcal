@@ -330,6 +330,37 @@ meeting_mix() {
   if [ -n "$LAST_NOTE" ] && [ -n "$ev" ]; then set_field "$ev" note "${LAST_NOTE#$DATA/}"; fi
   return 0
 }
+# tcal process FILE...: ask where the transcript goes (the note of an event, an existing note, or a new note).
+process_cmd() {
+  local c ev="" note="" title="" rel
+  if [ -z "${MIX_NOTE:-}" ]; then
+    echo "Attach the transcript to:"
+    echo "  1) the note of an event"
+    echo "  2) an existing note"
+    echo "  3) a new note"
+    ask c "Choice" 3
+    case "$c" in
+      1) event_pick "$(today)" || return 1
+         ev="$PICK"; title=$(field "$ev" title); rel=$(field "$ev" note)
+         case "$rel" in *.gpg) echo "The note of this event is encrypted: decrypt it first (Notes menu)."; return 1 ;; esac
+         if [ -n "$rel" ] && [ -f "$DATA/$rel" ]; then note="$DATA/$rel"
+         else
+           note_create "$title" "$(field "$ev" date)" "$(field "$ev" category)" || return 1
+           note="$NOTE"; set_field "$ev" note "${note#$DATA/}"
+         fi ;;
+      2) note_pick || return 1
+         note="$PICK"; case "$note" in *.gpg) echo "That note is encrypted: decrypt it first (Notes menu)."; return 1 ;; esac
+         title=$(field "$note" title) ;;
+    esac
+  fi
+  if [ -n "$note" ]; then
+    LAST_NOTE=""
+    MIX_NOTE="$note" REC_TITLE="${title:-Meeting}" process_audio "$@" || return 1
+    [ -n "$ev" ] && [ -n "$LAST_NOTE" ] && set_field "$ev" note "${LAST_NOTE#$DATA/}"
+    return 0
+  fi
+  process_audio "$@"
+}
 # From the menu: link the meeting to an event of the selected day, or use a free title.
 meeting_start() {
   local n=0 f

@@ -234,6 +234,14 @@ check "migrated note" "Old note" "$(find "$T"/vault2/TCAL/WORK/notes -name "*_ol
 MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
 check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"
 check "mix has transcript" "Me: hello team" "$(cat "$TCAL_DATA/$MIXNOTE")"
+# tcal process asks where the transcript goes: here, an existing note
+mkdir -p "$TCAL_DATA/notes/2100-01-01/work"
+printf -- '---\ntitle: Attach test\ndate: 2100-01-01\ncategory: work\n---\n\nmy own words\n' > "$TCAL_DATA/notes/2100-01-01/work/2100-01-01_attach-test.md"
+echo x > "$T/a.wav"
+printf '2\n1\nit\nn\nn\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal process "$T/a.wav" >/dev/null 2>&1
+ATT=$(cat "$TCAL_DATA/notes/2100-01-01/work/2100-01-01_attach-test.md")
+check "process keeps the note text" "my own words" "$ATT"
+check "process adds the transcript to the chosen note" "Me: hello team" "$ATT"
 git -C "$TCAL_DATA" init -q; git -C "$TCAL_DATA" config user.email t@example.com; git -C "$TCAL_DATA" config user.name test
 t sync >/dev/null
 t autocommit >/dev/null

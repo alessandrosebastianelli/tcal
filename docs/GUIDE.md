@@ -214,7 +214,11 @@ notes. If a note was already committed to Git before encryption, the plain text 
 
 ## 7. Recording
     tcal record                       # press q to stop
-    tcal process mic.wav system.wav   # process existing audio
+    tcal process mic.wav system.wav   # process existing audio (microphone first, then the others)
+
+`tcal process` asks where the transcript goes: the note of an event (created and linked if missing), an existing note
+(your own text is kept; summary and transcripts are added) or a new note. Use it to finish a meeting whose
+transcription was interrupted.
 
 Always get the consent of the participants. With system audio, speakers are labelled "Me" and
 "Others"; use headphones. The note contains the original transcript, an English translation and,
