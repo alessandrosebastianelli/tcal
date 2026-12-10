@@ -186,7 +186,7 @@ check "events found in the vault" "Vault ev" "$(vt list 2099-03-02)"
 echo | vt add "Mover" 2099-03-03 09:00 10:00 personal >/dev/null 2>&1
 MV=$(ls "$T"/vault/TCAL/PERSONAL/events/2099/03/03/*mover.md 2>/dev/null | head -n1)
 check "event of another calendar" "Mover" "$(cat "$MV" 2>/dev/null)"
-sed -i 's/^category: personal/category: family/' "$MV"
+sed 's/^category: personal/category: family/' "$MV" > "$MV.tmp" && mv "$MV.tmp" "$MV"
 vt list 2099-03-03 >/dev/null 2>&1
 check "event moves with its calendar" "Mover" "$(cat "$T"/vault/TCAL/FAMILY/events/2099/03/03/*mover.md 2>/dev/null)"
 check "old calendar tags replaced" "#tcal/family/events" "$(cat "$T"/vault/TCAL/FAMILY/events/2099/03/03/*mover.md 2>/dev/null)"
@@ -195,7 +195,7 @@ refute "parent hub forgets the removed day" "WORK-events-2099-03-03" "$(cat "$T/
 # an event linked to a note follows it when the note moves
 echo | vt add "Linker" 2097-01-02 10:00 11:00 work >/dev/null 2>&1
 LE=$(find "$T/vault/TCAL/WORK/events/2097" -name '*linker.md' | head -n1)
-sed -i "s|^note:.*|note: WORK/meeting-notes/2097-01-02_linked.md|" "$LE"
+sed "s|^note:.*|note: WORK/meeting-notes/2097-01-02_linked.md|" "$LE" > "$LE.tmp" && mv "$LE.tmp" "$LE"
 LN="$T/vault/TCAL/WORK/meeting-notes/2097-01-02_linked.md"
 printf -- '---\ntitle: Linked\ndate: 2097-01-02\ncategory: work\n---\n\nx\n' > "$LN"
 vt list 2097-01-02 >/dev/null 2>&1
@@ -211,6 +211,9 @@ vt list 2098-05-06 >/dev/null 2>&1
 check "misplaced note moved" "Misplaced" "$(cat "$T"/vault/TCAL/WORK/meeting-notes/2098/05/06/2098-05-06_misplaced.md 2>/dev/null)"
 check "moved note tagged" "#tcal/work/meeting-notes" "$(cat "$T"/vault/TCAL/WORK/meeting-notes/2098/05/06/2098-05-06_misplaced.md 2>/dev/null)"
 [ ! -e "$MISPL" ] && echo "ok   old note path empty" || { echo "FAIL old note path empty"; FAIL=1; }
+# bash 3.2 (macOS) reads a non-ASCII character right after $name as part of the name: always write ${name}
+BADVAR=$(grep -nP '\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]' lib/*.sh tcal install.sh 2>/dev/null)
+[ -z "$BADVAR" ] && echo "ok   no \$name followed by a non-ASCII character" || { echo "FAIL \$name followed by non-ASCII (bash 3.2): $BADVAR"; FAIL=1; }
 check "calendar folders exist at once" "title: PERSONAL" "$(cat "$T/vault/TCAL/PERSONAL/PERSONAL.md" 2>/dev/null)"
 check "top hub lists every calendar" "[[TCAL/FAMILY/FAMILY|FAMILY]]" "$(cat "$T/vault/TCAL/TCAL.md" 2>/dev/null)"
 printf 'a\nclients\n35\n' | vt categories >/dev/null 2>&1

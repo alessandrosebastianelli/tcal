@@ -40,7 +40,7 @@ esac
 [ -n "${VAULT_DIR:-}" ] && DATA="$VAULT_DIR/TCAL"
 chmod +x "$SRC/tcal"
 [ -n "${VAULT_PENDING:-}" ] && "$SRC/tcal" vault "$VAULT_PENDING" && . "$CONF"
-[ -n "${VAULT_OFF:-}" ] && { sed -i '/^VAULT_DIR=/d' "$CONF"; VAULT_DIR=""; }
+[ -n "${VAULT_OFF:-}" ] && { grep -v '^VAULT_DIR=' "$CONF" > "$CONF.tmp"; mv "$CONF.tmp" "$CONF"; VAULT_DIR=""; }
 case "$(uname -s)" in
   # Git Bash turns a link into a plain copy, which cannot find its lib folder: use a small launcher.
   MINGW*|MSYS*|CYGWIN*) printf '#!/usr/bin/env bash\nexec bash "%s/tcal" "$@"\n' "$SRC" > "$HOME/.local/bin/tcal"; chmod +x "$HOME/.local/bin/tcal" ;;
