@@ -147,7 +147,7 @@ process_audio() {
     if [ $i = 0 ]; then who=Me; else who=Others; fi
     w="$tmp/$i.wav"; ffmpeg -nostdin -loglevel error -y -i "$f" -ac 1 -ar 16000 -af "highpass=f=80,dynaudnorm=f=250:g=15" "$w" || { rm -rf "$tmp"; return 1; }
     transcribe "$w" $who >> "$tmp/orig" || { echo "Transcription failed. Audio kept."; rm -rf "$tmp"; return 1; }
-    [ "$LANG_A" = en ] || transcribe "$w" $who -tr >> "$tmp/en"
+    [ "$LANG_A" = en ] || [ "${TRANSLATE_EN:-1}" = 0 ] || transcribe "$w" $who -tr >> "$tmp/en"
     i=$((i+1))
   done
   orig=$(sort "$tmp/orig"); [ -f "$tmp/en" ] && en=$(sort "$tmp/en")

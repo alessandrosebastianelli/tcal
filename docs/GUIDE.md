@@ -229,6 +229,7 @@ optionally, an Ollama summary marked as generated. Check them before relying on 
   is recorded ("0) none"). To skip the menus set `MIC_DEVICE` and `SYSTEM_DEVICE` (`ffmpeg -list_devices true -f dshow -i dummy`).
 
 ### Quality: transcription and summary models
+The English translation is a second pass that doubles the time: set `TRANSLATE_EN=0` in the config to skip it (the summary then uses the original transcript).
 Accuracy depends mostly on the models. Choose them from **Settings** (or `tcal whisper-model` and `tcal summary-model`):
 
 - **Transcription (whisper)**: `tiny`, `base`, `small`, `medium`, `large-v3-turbo-q5_0` (recommended) and
