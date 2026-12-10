@@ -84,7 +84,7 @@ time_grid() { # SELECTED_DATE (GD and grid_setup already done)
     [ "$d" = "$now" ] && style="$C_TODAY"; [ $n -gt 1 ] && [ "$d" = "$1" ] && style="$style;7"
     label="${DAYS[$(weekday "$d")]:0:3} ${d:8:2}/${d:5:2}"; fit $COLW " $label"
     head="$head"$'\033[38;5;60m│\033['"${style}m$FIT"$'\033[0m'
-    plus="$plus┼$dash"
+    plus="${plus}┼${dash}"
     grid_column $i "$d" $rows
   done
   printf '%s\n\033[38;5;60m──────%s\033[0m\n' "$head" "$plus"
