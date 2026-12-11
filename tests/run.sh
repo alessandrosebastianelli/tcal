@@ -250,6 +250,11 @@ SNC=$(cat "$SN")
 check "summarize adds the summary" "### Summary fake" "$SNC"
 check "summarize keeps the transcript" "Me: hello team" "$SNC"
 [ "$(grep -c '^## AI Summary' "$SN")" = 1 ] && echo "ok   summarize twice keeps one summary" || { echo "FAIL summarize twice duplicates the summary"; FAIL=1; }
+# the Ollama server is started when it is not running
+mkdir -p "$T/obin"; export OFLAG="$T/ollama.up"; rm -f "$OFLAG"
+printf '#!/bin/bash\ncase "$1" in list) [ -f "$OFLAG" ] || exit 1; echo "NAME ID SIZE"; echo "qwen2.5:1.5b x 1GB" ;; serve) touch "$OFLAG"; sleep 4 ;; create) exit 0 ;; run) cat >/dev/null; echo "### Summary autostart" ;; esac\n' > "$T/obin/ollama"; chmod +x "$T/obin/ollama"
+PATH="$T/obin:$PATH" OLLAMA_START="ollama serve" OLLAMA_MODEL=qwen2.5:1.5b TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal summarize "$SN" >/dev/null 2>&1
+check "summarize starts the Ollama server" "### Summary autostart" "$(cat "$SN")"
 PATH="$T/fbin:$PATH" OLLAMA_MODEL=missing:1b TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal summarize "$SN" 2>&1 | grep -q "not installed" && echo "ok   summarize explains a missing model" || { echo "FAIL summarize missing model message"; FAIL=1; }
 git -C "$TCAL_DATA" init -q; git -C "$TCAL_DATA" config user.email t@example.com; git -C "$TCAL_DATA" config user.name test
 t sync >/dev/null

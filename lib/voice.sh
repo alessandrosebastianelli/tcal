@@ -77,12 +77,27 @@ ollama_ctx_model() { # MODEL -> model name to run
   if ollama create "$n" -f "$mf" >/dev/null 2>&1; then printf '%s' "$n"; else printf '%s' "$m"; fi
   rm -f "$mf"
 }
+# Make sure the Ollama server answers: start it when it is not running (no sudo needed).
+# OLLAMA_START in the config overrides the command used to start it.
+ollama_up() {
+  have ollama || return 1
+  ollama list >/dev/null 2>&1 && return 0
+  echo "Starting the Ollama server..." >&2
+  if [ -n "${OLLAMA_START:-}" ]; then { nohup $OLLAMA_START >"${TMPDIR:-/tmp}/tcal-ollama.log" 2>&1 & }
+  elif [ "$(uname -s)" = Darwin ] && open -Ra Ollama >/dev/null 2>&1; then open -ga Ollama >/dev/null 2>&1
+  else { nohup ollama serve >"${TMPDIR:-/tmp}/tcal-ollama.log" 2>&1 & }
+  fi
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do ollama list >/dev/null 2>&1 && return 0; sleep 1; done
+  echo "Could not start the Ollama server (log: ${TMPDIR:-/tmp}/tcal-ollama.log). Try: ollama serve" >&2
+  return 1
+}
 # Summary from a transcript read on stdin. Errors go to stderr with the reason.
 summarize_text() {
   local instr="You write meeting minutes in English from an automatic transcript that may contain recognition errors. Use only facts that are in the transcript; never invent names, dates or decisions. Output Markdown with the headings: ### Summary, ### Decisions, ### Actions (as '- [ ] task (@owner, due: date)'), ### Open Questions. Write 'none' if nothing applies." tr out err m
   tr=$(cat)
   have ollama || { echo "Ollama not found." >&2; return 1; }
-  ollama list >/dev/null 2>&1 || { echo "The Ollama server is not running (start it: sudo systemctl start ollama, or: ollama serve)." >&2; return 1; }
+  ollama_up || return 1
   m="$OLLAMA_MODEL"; case "$m" in *:*) ;; *) m="$m:latest" ;; esac
   ollama list 2>/dev/null | awk 'NR>1{print $1}' | grep -qxF "$m" || { echo "Model $OLLAMA_MODEL is not installed: run tcal summary-model." >&2; return 1; }
   err=$(mktemp "${TMPDIR:-/tmp}/ollama.XXXXXX")
@@ -136,6 +151,7 @@ M
 # Choose the model that writes the summary (installed ones first, then suggestions to download).
 ollama_menu() {
   have ollama || { echo "Ollama is not installed."; return 1; }
+  ollama_up || return 1
   local installed name size note items=() l mark PICK sel
   installed=$(ollama list 2>/dev/null | awk 'NR>1{print $1}' | grep -v '^tcal-ctx-')
   while IFS= read -r name; do

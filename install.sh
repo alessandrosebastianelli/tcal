@@ -91,15 +91,7 @@ if yes_ "Set up speech-to-text (whisper.cpp)?"; then
   fi
 fi
 if have ollama; then
-  if ! ollama list >/dev/null 2>&1; then
-    echo "The Ollama server is not running."
-    if yes_ "Start it now?"; then
-      { sudo systemctl start ollama 2>/dev/null || { nohup ollama serve >/dev/null 2>&1 & }; }; sleep 4
-    fi
-  fi
-  if ollama list >/dev/null 2>&1; then
-    if yes_ "Choose the summary model now (installed and suggested ones, auto-download)?"; then "$SRC/tcal" summary-model; fi
-  else echo "Ollama is not running: choose the model later with: tcal summary-model"; fi
+  if yes_ "Choose the summary model now (the Ollama server is started for you if needed)?"; then "$SRC/tcal" summary-model; fi
 else echo "Ollama not found (optional): https://ollama.com/download"; fi
 
 if [ -n "${VAULT_DIR:-}" ]; then echo "Obsidian vault: $VAULT_DIR (tcal does not use its own Git; sync the vault as you already do)."

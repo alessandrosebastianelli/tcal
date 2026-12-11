@@ -220,7 +220,8 @@ notes. If a note was already committed to Git before encryption, the plain text 
 (your own text is kept; summary and transcripts are added) or a new note. Use it to finish a meeting whose
 transcription was interrupted.
 
-If the summary fails, tcal says why (server not running, model not installed...) and the transcript is saved anyway.
+tcal starts the Ollama server by itself when it is not running (on a Mac it opens the Ollama app; set `OLLAMA_START` in the
+config to use another command). If the summary fails, tcal says why (server not running, model not installed...) and the transcript is saved anyway.
 Add it later with `tcal summarize [NOTE]`: it uses the transcript already in the note and replaces any previous summary.
 
 Always get the consent of the participants. With system audio, speakers are labelled "Me" and
