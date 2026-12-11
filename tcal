@@ -42,6 +42,7 @@ Usage: tcal [command]
   audiotest                      test the microphone and the other participants' audio (6 seconds)
   whisper-model                  choose the transcription model (downloads it)
   summary-model                  choose the Ollama model for the summary
+  summarize [NOTE]               add the AI summary to a note that already has a transcript
   meeting                        type notes while recording: one note with your notes, summary and transcript
   process AUDIO...               transcribe existing audio (mic [system])
   export [FILE.ics]              export events to iCalendar
@@ -101,6 +102,7 @@ case "$cmd" in
   audiotest) audio_test ;;
   whisper-model) whisper_menu ;;
   summary-model) ollama_menu ;;
+  summarize) summarize_cmd "$@" ;;
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_cmd "$@" ;;
   export) export_ics "${1:-$DATA/tcal.ics}" ;;
   sync) data_sync ;;

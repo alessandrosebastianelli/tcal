@@ -242,6 +242,15 @@ printf '2\n1\nit\nn\nn\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$B
 ATT=$(cat "$TCAL_DATA/notes/2100-01-01/work/2100-01-01_attach-test.md")
 check "process keeps the note text" "my own words" "$ATT"
 check "process adds the transcript to the chosen note" "Me: hello team" "$ATT"
+# tcal summarize: summary added once to a note that has a transcript (fake ollama)
+printf '#!/bin/bash\ncase "$1" in list) echo "NAME ID SIZE"; echo "qwen2.5:1.5b x 1GB" ;; create) exit 0 ;; run) cat >/dev/null; echo "### Summary fake" ;; esac\n' > "$T/fbin/ollama"; chmod +x "$T/fbin/ollama"
+SN="$TCAL_DATA/notes/2100-01-01/work/2100-01-01_attach-test.md"
+for _ in 1 2; do PATH="$T/fbin:$PATH" OLLAMA_MODEL=qwen2.5:1.5b TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal summarize "$SN" >/dev/null 2>&1; done
+SNC=$(cat "$SN")
+check "summarize adds the summary" "### Summary fake" "$SNC"
+check "summarize keeps the transcript" "Me: hello team" "$SNC"
+[ "$(grep -c '^## AI Summary' "$SN")" = 1 ] && echo "ok   summarize twice keeps one summary" || { echo "FAIL summarize twice duplicates the summary"; FAIL=1; }
+PATH="$T/fbin:$PATH" OLLAMA_MODEL=missing:1b TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal summarize "$SN" 2>&1 | grep -q "not installed" && echo "ok   summarize explains a missing model" || { echo "FAIL summarize missing model message"; FAIL=1; }
 git -C "$TCAL_DATA" init -q; git -C "$TCAL_DATA" config user.email t@example.com; git -C "$TCAL_DATA" config user.name test
 t sync >/dev/null
 t autocommit >/dev/null
