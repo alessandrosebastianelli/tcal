@@ -50,7 +50,7 @@ See the [user guide](docs/GUIDE.md).
 | Notifications and scheduling | notify-send and cron (Linux), osascript and launchd (macOS), PowerShell and Task Scheduler (Windows) |
 
 ## Platform status
-Early version. Core features were tested on Linux; the test suite also passes on Windows (Git Bash). Recording, Ollama summaries and macOS still need testing. See the troubleshooting section of the guide.
+Early version. Core features were tested on Linux; the test suite also passes on Windows (Git Bash). The test suite also passes on macOS (bash 3.2); recording with real hardware is tested on Ubuntu, while Windows and macOS (BlackHole + Multi-Output) still need field testing. See the troubleshooting section of the guide.
 
 ## License
 MIT, see [LICENSE](LICENSE).

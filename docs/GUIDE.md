@@ -229,7 +229,7 @@ Always get the consent of the participants. With system audio, speakers are labe
 optionally, an Ollama summary marked as generated. Check them before relying on them.
 
 - Linux: system audio is detected through PulseAudio/PipeWire.
-- macOS: install a loopback driver (for example BlackHole) and set `SYSTEM_DEVICE`.
+- macOS: see "macOS" in the troubleshooting section (BlackHole + Multi-Output device, device names in the config).
 - Windows: every time you record, tcal asks for two devices and remembers your last choice (press Enter to keep it):
   your **microphone**, and the device that carries **the other participants**. Windows applications do not expose
   what you hear unless a device offers it: enable "Stereo Mix" (Sound settings, Recording tab, right click, show
@@ -451,6 +451,15 @@ starts; an application that uses a non-default output, or a Bluetooth headset th
   ends; check with `tasklist | grep -i ffmpeg` that no `ffmpeg.exe` is left, and close it with `taskkill //F //IM ffmpeg.exe`.
 - **Two tcal windows**: do not record in both at the same time: they would open the same microphone twice. Start the
   second recording after the first one has ended (transcription can go on in the other window: it does not use the devices).
+
+### macOS
+1. `brew install bash ffmpeg whisper-cpp ollama blackhole-2ch`, then **reboot** (BlackHole needs it). Update Ollama with `brew upgrade ollama` if a model pull fails.
+2. Open *Audio MIDI Setup*, create a **Multi-Output Device** with your headphones (or speakers) and **BlackHole 2ch**, and select it as the output in Sound settings. Without it the "Others" track is silent (about -91 dB in `tcal audiotest`).
+3. Use device **names**, not numbers, in the config (numbers change after a reboot):
+   `SYSTEM_DEVICE="BlackHole 2ch"` and `MIC_DEVICE="MacBook Air Microphone"` (list them with `ffmpeg -f avfoundation -list_devices true -i ""`).
+4. Check with `tcal audiotest`: both tracks must show a level. Allow the terminal to use the microphone in System Settings, Privacy.
+5. The system shell is bash 3.2 and your login shell is zsh: paste commands without `#` comments, and run `tcal` as usual.
+6. whisper and Ollama use the Apple GPU natively, so they are much faster than on a CPU-only Linux machine.
 
 ### Windows (Git Bash)
 1. Install Git for Windows, open Git Bash, clone the repository and run `bash install.sh`.
