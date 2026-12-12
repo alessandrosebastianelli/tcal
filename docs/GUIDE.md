@@ -1,6 +1,97 @@
 # tcal user guide
 
+## Choose your system
+| | Ubuntu / Linux | macOS | Windows |
+|---|---|---|---|
+| Guide | [Ubuntu](#ubuntu--linux) | [macOS](#macos) | [Windows](#windows-git-bash) |
+| Setup effort | lowest | medium (BlackHole + Multi-Output) | highest (Git Bash, Stereo Mix) |
+| Audio of the others | automatic | needs BlackHole | needs Stereo Mix or a virtual cable |
+| Transcription speed | CPU only (slow on old machines) | fast (Apple GPU) | CPU, or GPU build |
+| Tested | most tested | test suite and install | test suite only |
+
+Read your system guide first, then the common guide (section 1 onwards), which is the same everywhere.
+
+## Ubuntu / Linux
+**Install**: `bash install.sh` and answer the questions (section 1). Packages: `sudo apt install ffmpeg sqlite3 pandoc` (the installer offers them).
+
+**Audio and recording**
+On Linux tcal records your microphone and, separately, a copy of the default audio output, so it does not block
+either: the meeting application keeps working. Both sides are recorded with headphones ("Me" and "Others"; all remote
+participants share one channel). Connect the headphones **before** starting, because the output is read when the recording
+starts; an application that uses a non-default output, or a Bluetooth headset that changes profile during the call, leaves
+"Others" silent. Test with a short recording first (`pactl get-default-sink`, `pactl list short sinks`) and set
+`SYSTEM_DEVICE` in the config if needed. Ask the participants for consent.
+
+**Pros**: system audio is detected automatically; no extra software for "Others"; the most tested system.
+**Cons**: no GPU acceleration for whisper and Ollama on most laptops, so long meetings take a long time: use the `base` model and `TRANSLATE_EN=0`.
+
+**Tips**
+- Run `tcal audiotest` before a meeting; it prints OK or SILENT for the microphone and for "Others".
+- If Ollama is not running tcal starts it for you; `tcal summarize NOTE` redoes a failed summary.
+- If clicks stop working after a long transcription, tcal resets the terminal mouse mode at start and exit; also check `dmesg | grep -i -E "oom|killed"`.
+
+## macOS
+**Install**: `bash install.sh` from Terminal (zsh is fine; tcal runs in bash 3.2).
+
+1. `brew install bash ffmpeg whisper-cpp ollama blackhole-2ch`, then **reboot** (BlackHole needs it). Update Ollama with `brew upgrade ollama` if a model pull fails.
+2. Open *Audio MIDI Setup*, create a **Multi-Output Device** with your headphones (or speakers) and **BlackHole 2ch**, and select it as the output in Sound settings. Without it the "Others" track is silent (about -91 dB in `tcal audiotest`).
+3. Use device **names**, not numbers, in the config (numbers change after a reboot):
+   `SYSTEM_DEVICE="BlackHole 2ch"` and `MIC_DEVICE="MacBook Air Microphone"` (list them with `ffmpeg -f avfoundation -list_devices true -i ""`).
+4. Check with `tcal audiotest`: both tracks must show a level. Allow the terminal to use the microphone in System Settings, Privacy.
+5. The system shell is bash 3.2 and your login shell is zsh: paste commands without `#` comments, and run `tcal` as usual.
+6. whisper and Ollama use the Apple GPU natively, so they are much faster than on a CPU-only Linux machine.
+
+**Pros**: whisper and Ollama use the Apple GPU: fast. Reminders through launchd.
+**Cons**: two manual steps for "Others" (BlackHole, Multi-Output device); device numbers change after a reboot (use names).
+
+**Tips**
+- Without the Multi-Output device you hear the call but "Others" is silent: this is the usual cause.
+- A Linux VM on a Mac cannot capture the system audio and has no GPU: use tcal natively.
+
+## Windows (Git Bash)
+1. Install Git for Windows, open Git Bash, clone the repository and run `bash install.sh`.
+2. `tcal` is a small launcher in `~/.local/bin` (Git Bash cannot create real links). If you move or re-download the code folder,
+   recreate it from the code folder:
+
+       printf '#!/usr/bin/env bash\nexec bash "%s/tcal" "$@"\n' "$PWD" > ~/.local/bin/tcal && chmod +x ~/.local/bin/tcal
+
+3. If `tcal` is not found in new windows: `echo 'source ~/.bashrc' > ~/.bash_profile`. After installing programs, close and reopen Git Bash,
+   because an open window does not see them.
+4. Install the tools with `winget` (from PowerShell): `Gyan.FFmpeg`, `JohnMacFarlane.Pandoc`, `Ollama.Ollama` and, optionally,
+   `TheDocumentFoundation.LibreOffice`. Exit code 1602 means the installation was cancelled: accept the administrator prompt.
+5. whisper.cpp: download the Windows build (`whisper-bin-x64.zip`) from a `bNNNN` pre-release on the whisper.cpp GitHub releases page
+   (the `v1.x` releases contain only source code). Extract it anywhere and set in the config:
+
+       WHISPER_BIN=/c/path/to/whisper-cli.exe
+       WHISPER_MODEL=/c/Users/YOU/.local/share/tcal/ggml-base.bin
+
+6. Recording: choose the microphone from the menu, or set `MIC_DEVICE` and `SYSTEM_DEVICE` (see section 7). Without a loopback device only the microphone is recorded.
+7. Messages such as `LF will be replaced by CRLF` are harmless; `git config core.autocrlf false` hides them.
+
+**Audio and recording**
+- **Check the levels before the meeting**: `tcal audiotest` (also in Settings) records 6 seconds from the devices you
+  choose and tells you whether the microphone and "Others" are OK or SILENT. Play a video or join a call while it runs.
+  After every recording tcal also warns when a track is silent.
+- **Others silent**: Windows only gives access to what you hear through a device such as "Stereo Mix" (Sound settings,
+  Recording tab, show disabled devices, enable it) or a virtual audio cable. It follows the **default** playback device:
+  make the headphones (or the speakers) the default output and let Teams use it. A USB or Bluetooth headset that is not
+  the default output is not captured.
+- **Teams cannot use the microphone while tcal records**: some drivers give a device to one application at a time. Open
+  Sound settings, the microphone, Additional device properties, Advanced, and untick "Allow applications to take
+  exclusive control of this device" (also for Teams' own device). tcal releases the microphone as soon as the recording
+  ends; check with `tasklist | grep -i ffmpeg` that no `ffmpeg.exe` is left, and close it with `taskkill //F //IM ffmpeg.exe`.
+- **Two tcal windows**: do not record in both at the same time: they would open the same microphone twice. Start the
+  second recording after the first one has ended (transcription can go on in the other window: it does not use the devices).
+
+**Pros**: works with Git Bash and Task Scheduler reminders; test suite passes.
+**Cons**: needs Stereo Mix or a virtual audio cable for "Others"; some drivers allow only one application on the microphone at a time; more manual installation.
+
+---
+
+# Common guide (all systems)
+
 ## 1. Installation
+System-specific steps are in your system guide above.
     bash install.sh
 
 The installer asks before each step, every time you run it:
@@ -228,8 +319,8 @@ Always get the consent of the participants. With system audio, speakers are labe
 "Others"; use headphones. The note contains the original transcript, an English translation and,
 optionally, an Ollama summary marked as generated. Check them before relying on them.
 
-- Linux: system audio is detected through PulseAudio/PipeWire.
-- macOS: see "macOS" in the troubleshooting section (BlackHole + Multi-Output device, device names in the config).
+- Linux: system audio is detected through PulseAudio/PipeWire (see the Ubuntu guide at the top).
+- macOS: see the macOS guide at the top (BlackHole + Multi-Output device, device names in the config).
 - Windows: every time you record, tcal asks for two devices and remembers your last choice (press Enter to keep it):
   your **microphone**, and the device that carries **the other participants**. Windows applications do not expose
   what you hear unless a device offers it: enable "Stereo Mix" (Sound settings, Recording tab, right click, show
@@ -408,7 +499,7 @@ Notes:
 ## 13. Troubleshooting
 | Problem | Fix |
 |---|---|
-| `tcal: command not found` | add `~/.local/bin` to PATH and open a new terminal (see Windows below if you use Git Bash) |
+| `tcal: command not found` | add `~/.local/bin` to PATH and open a new terminal (see the Windows guide above if you use Git Bash) |
 | A copied command fails with `$'\302\203...'` or `ssource: not found` | the paste added an invisible character or a typo; type the command by hand |
 | Ollama unreachable | `sudo systemctl start ollama` or `ollama serve` (Windows: open the Ollama app) |
 | `tcal doctor` shows a missing Ollama model | `ollama pull qwen2.5:1.5b` |
@@ -428,58 +519,6 @@ Notes:
 | Holiday calendars show up | skip them in `tcal gcal setup` (choose `(empty)` or press Esc) |
 | Stop the import | `sed -i '/^GCAL_MAP=/d' ~/.config/tcal/config`, then delete the `events/gcal` folder in your data folder |
 | An imported event comes back after deleting it | it is refreshed from GNOME at every import; delete it in GNOME Calendar |
-
-### Recording with headphones or in an online meeting
-On Linux tcal records your microphone and, separately, a copy of the default audio output, so it does not block
-either: the meeting application keeps working. Both sides are recorded with headphones ("Me" and "Others"; all remote
-participants share one channel). Connect the headphones **before** starting, because the output is read when the recording
-starts; an application that uses a non-default output, or a Bluetooth headset that changes profile during the call, leaves
-"Others" silent. Test with a short recording first (`pactl get-default-sink`, `pactl list short sinks`) and set
-`SYSTEM_DEVICE` in the config if needed. Ask the participants for consent.
-
-### Windows: Teams says "microphone not available", or the other participants are silent
-- **Check the levels before the meeting**: `tcal audiotest` (also in Settings) records 6 seconds from the devices you
-  choose and tells you whether the microphone and "Others" are OK or SILENT. Play a video or join a call while it runs.
-  After every recording tcal also warns when a track is silent.
-- **Others silent**: Windows only gives access to what you hear through a device such as "Stereo Mix" (Sound settings,
-  Recording tab, show disabled devices, enable it) or a virtual audio cable. It follows the **default** playback device:
-  make the headphones (or the speakers) the default output and let Teams use it. A USB or Bluetooth headset that is not
-  the default output is not captured.
-- **Teams cannot use the microphone while tcal records**: some drivers give a device to one application at a time. Open
-  Sound settings, the microphone, Additional device properties, Advanced, and untick "Allow applications to take
-  exclusive control of this device" (also for Teams' own device). tcal releases the microphone as soon as the recording
-  ends; check with `tasklist | grep -i ffmpeg` that no `ffmpeg.exe` is left, and close it with `taskkill //F //IM ffmpeg.exe`.
-- **Two tcal windows**: do not record in both at the same time: they would open the same microphone twice. Start the
-  second recording after the first one has ended (transcription can go on in the other window: it does not use the devices).
-
-### macOS
-1. `brew install bash ffmpeg whisper-cpp ollama blackhole-2ch`, then **reboot** (BlackHole needs it). Update Ollama with `brew upgrade ollama` if a model pull fails.
-2. Open *Audio MIDI Setup*, create a **Multi-Output Device** with your headphones (or speakers) and **BlackHole 2ch**, and select it as the output in Sound settings. Without it the "Others" track is silent (about -91 dB in `tcal audiotest`).
-3. Use device **names**, not numbers, in the config (numbers change after a reboot):
-   `SYSTEM_DEVICE="BlackHole 2ch"` and `MIC_DEVICE="MacBook Air Microphone"` (list them with `ffmpeg -f avfoundation -list_devices true -i ""`).
-4. Check with `tcal audiotest`: both tracks must show a level. Allow the terminal to use the microphone in System Settings, Privacy.
-5. The system shell is bash 3.2 and your login shell is zsh: paste commands without `#` comments, and run `tcal` as usual.
-6. whisper and Ollama use the Apple GPU natively, so they are much faster than on a CPU-only Linux machine.
-
-### Windows (Git Bash)
-1. Install Git for Windows, open Git Bash, clone the repository and run `bash install.sh`.
-2. `tcal` is a small launcher in `~/.local/bin` (Git Bash cannot create real links). If you move or re-download the code folder,
-   recreate it from the code folder:
-
-       printf '#!/usr/bin/env bash\nexec bash "%s/tcal" "$@"\n' "$PWD" > ~/.local/bin/tcal && chmod +x ~/.local/bin/tcal
-
-3. If `tcal` is not found in new windows: `echo 'source ~/.bashrc' > ~/.bash_profile`. After installing programs, close and reopen Git Bash,
-   because an open window does not see them.
-4. Install the tools with `winget` (from PowerShell): `Gyan.FFmpeg`, `JohnMacFarlane.Pandoc`, `Ollama.Ollama` and, optionally,
-   `TheDocumentFoundation.LibreOffice`. Exit code 1602 means the installation was cancelled: accept the administrator prompt.
-5. whisper.cpp: download the Windows build (`whisper-bin-x64.zip`) from a `bNNNN` pre-release on the whisper.cpp GitHub releases page
-   (the `v1.x` releases contain only source code). Extract it anywhere and set in the config:
-
-       WHISPER_BIN=/c/path/to/whisper-cli.exe
-       WHISPER_MODEL=/c/Users/YOU/.local/share/tcal/ggml-base.bin
-
-6. Recording: choose the microphone from the menu, or set `MIC_DEVICE` and `SYSTEM_DEVICE` (see section 7). Without a loopback device only the microphone is recorded.
-7. Messages such as `LF will be replaced by CRLF` are harmless; `git config core.autocrlf false` hides them.
 
 ### First sync of a second computer
 If both computers created the data repository, the first `tcal sync` can stop with a conflict in `categories` (both created it).
