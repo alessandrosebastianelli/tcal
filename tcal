@@ -56,7 +56,10 @@ H
 umask 077
 SESSION_TMP=$(mktemp -d "${TMPDIR:-/tmp}/tcal.XXXXXX") || exit 1
 export TMPDIR="$SESSION_TMP"
-cleanup() { rm -rf -- "$SESSION_TMP"; }
+# Always leave the terminal with mouse reporting off (also repairs a terminal left in that mode by a killed tcal).
+mouse_reset() { [ -t 1 ] && printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l'; return 0; }
+cleanup() { rm -rf -- "$SESSION_TMP"; mouse_reset; }
+mouse_reset
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 143' TERM
