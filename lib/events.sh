@@ -84,6 +84,12 @@ set_field() { # FILE KEY VALUE
   local t="$1.tmp"
   V="$3" awk -v k="$2" '!done&&index($0,k":")==1{print k": "ENVIRON["V"];done=1;next}{print}' "$1" > "$t" && mv "$t" "$1"
 }
+# add_field FILE KEY VALUE: set a front matter field, adding it before the closing --- when it is missing.
+add_field() {
+  local t="$1.tmp"
+  [ -n "$(field "$1" "$2")" ] && { set_field "$1" "$2" "$3"; return 0; }
+  V="$3" awk -v k="$2" '/^---$/{n++; if(n==2){print k": "ENVIRON["V"]}} {print}' "$1" > "$t" && mv "$t" "$1"
+}
 event_edit() {
   event_pick "${CUR:-}" || return 0
   local f="$PICK" c

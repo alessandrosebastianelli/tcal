@@ -221,15 +221,24 @@ process_audio() {
   if [ $secret = 1 ]; then local out; out="$(note_path "$(today)" "$title" "${REC_CAT:-work}" recordings).gpg"; enc_to "$note" "$out" || { echo "Encryption failed, files in $tmp"; return 1; }; note="$out"; fi
   [ $secret = 1 ] || vault_register "$note" "${REC_CAT:-work}"
   fi
-  # Compress audio to Opus; remove the source only if it is our own recording.
+  # Audio: one folder per recording, DATE_HHMMSS_title, with mic.ogg and system.ogg (Opus).
+  local d0 sd dest nm k2=0 ts
+  d0=$(dirname "$1"); sd=$(basename "$d0")
+  case "$sd" in
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]*) ts="${sd:0:17}"; dest="$(dirname "$d0")/${ts}_$(slug "${title:-recording}")" ;;
+    *) ts=$(date +%Y-%m-%d_%H%M%S); dest="$(audio_dir "$(today)")/${ts}_$(slug "${title:-recording}")" ;;
+  esac
+  mkdir -p "$dest"
   for f in "$@"; do
-    local b; b=$(basename "${f%.*}"); case "${b:0:10}" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) b="$(today)_$b" ;; esac
-    mkdir -p "$(audio_dir "${b:0:10}")"; w="$(audio_dir "${b:0:10}")/$b.ogg"
+    if [ $k2 = 0 ]; then nm=mic; else nm=system; fi; k2=$((k2+1))
+    w="$dest/$nm.ogg"
     [ "$f" = "$w" ] && continue
     ffmpeg -nostdin -loglevel error -y -i "$f" -c:a libopus -b:a 24k "$w" || continue
     [ $secret = 1 ] && enc_to "$w" "$w.gpg" && rm -f "$w"
     case "$f" in "$DATA"/audio/*.wav) rm -f "$f" ;; esac
   done
+  [ "$dest" = "$d0" ] || rmdir "$d0" 2>/dev/null
+  [ $secret = 1 ] || add_field "$note" audio "${dest#$DATA/}"
   rm -rf "$tmp"
   LAST_NOTE="$note"
   echo "Note saved: ${note#$DATA/}"
@@ -297,8 +306,9 @@ record_bg() {
   have ffmpeg || { echo "ffmpeg is not installed. Run install.sh."; return 1; }
   echo "Reminder: tell all participants that the meeting is being recorded."
   confirm "Do you have their consent / are you alone?" || return 1
-  mkdir -p "$(audio_dir "$(today)")"
-  start_capture "$(audio_dir "$(today)")/$(date +%Y-%m-%d_%H%M%S)"
+  local stamp rdir; stamp=$(date +%Y-%m-%d_%H%M%S); rdir="$(audio_dir "$(today)")/$stamp"
+  mkdir -p "$rdir"
+  start_capture "$rdir/$stamp"
 }
 # Stop the captures and make sure no ffmpeg keeps the microphone or the audio device busy.
 rec_stop() {

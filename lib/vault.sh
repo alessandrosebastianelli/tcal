@@ -167,11 +167,12 @@ vault_move_all() {
       if [ "$v" = "$rel" ]; then set_field "$ev" note "$nrel"; else set_field "$ev" note "${nrel%.gpg}"; fi
     done < <(grep -rlxF -e "note: $rel" -e "note: ${rel%.gpg}" "${EVROOTS[@]}" 2>/dev/null)
   done
-  # recordings left flat in audio/ go to audio/YYYY/MM/DD
-  for f in "$DATA"/audio/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*; do
-    [ -f "$f" ] || continue
-    base=${f##*/}; ex=$(audio_dir "${base:0:10}"); mkdir -p "$ex"; [ -e "$ex/$base" ] || mv "$f" "$ex/$base"
-  done
+  # recordings named STAMP.mic.ext / STAMP.system.ext go to audio/YYYY/MM/DD/STAMP/mic.ext
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    base=${f##*/}; stamp=${base:0:17}; ex="$(audio_dir "${stamp:0:10}")/$stamp"
+    mkdir -p "$ex"; [ -e "$ex/${base:18}" ] || mv "$f" "$ex/${base:18}"
+  done < <(find "$DATA/audio" -type f -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].*' 2>/dev/null)
   return 0
 }
 # Delete the hubs, remove empty folders and give every event and note its tags, links and hubs again.

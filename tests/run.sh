@@ -234,6 +234,9 @@ check "migrated note" "Old note" "$(find "$T"/vault2/TCAL/WORK/notes -name "*_ol
 MIXNOTE=$(printf '\n\n1\ny\n\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/mixconf" "$BASH" ./tcal meeting 2>&1 | sed -n 's/.*Note saved: //p')
 check "mix keeps typed notes" "my typed note" "$(cat "$TCAL_DATA/$MIXNOTE")"
 check "mix has transcript" "Me: hello team" "$(cat "$TCAL_DATA/$MIXNOTE")"
+AUD=$(find "$TCAL_DATA/audio" -name mic.ogg 2>/dev/null | head -n1)
+check "recording folder is named with date, time and title" "_meeting/mic.ogg" "$AUD"
+check "note points to its audio folder" "audio: audio/" "$(cat "$TCAL_DATA/$MIXNOTE" 2>/dev/null)"
 # tcal process asks where the transcript goes: here, an existing note
 mkdir -p "$TCAL_DATA/notes/2100-01-01/work"
 printf -- '---\ntitle: Attach test\ndate: 2100-01-01\ncategory: work\n---\n\nmy own words\n' > "$TCAL_DATA/notes/2100-01-01/work/2100-01-01_attach-test.md"
