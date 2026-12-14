@@ -266,6 +266,11 @@ echo | t add "Versioned" 2099-05-05 10:00 11:00 family >/dev/null
 check "descriptive commit" "event(family): add 2099-05-05_100000_versioned" "$(git -C "$TCAL_DATA" log -1 --format=%s)"
 check "clean tree" "[]" "[$(git -C "$TCAL_DATA" status --porcelain)]"
 check "history" "event(family)" "$(printf '1\n' | t history)"
+# Regression: files of a recording in progress (STAMP.mic.wav inside its STAMP folder) must never be moved
+RD="$TCAL_DATA/audio/2099/01/01/2099-01-01_120000"; mkdir -p "$RD"; echo wav > "$RD/2099-01-01_120000.mic.wav"
+echo ogg > "$TCAL_DATA/audio/2099-01-02_130000.mic.ogg"
+t list >/dev/null 2>&1
+[ -f "$RD/2099-01-01_120000.mic.wav" ] && echo "ok   recording in progress not moved" || { echo "FAIL recording in progress not moved"; FAIL=1; }
 # Background processing: questions first, work in a detached job, status file, note and audio folder at the end
 cp "$T/mixconf" "$T/bgconf"; echo "PROCESS_BG=yes" >> "$T/bgconf"
 BGOUT=$(printf '\nBg test\nit\nn\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/bgconf" "$BASH" ./tcal process "$T/a.wav" 2>&1)

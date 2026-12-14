@@ -167,12 +167,15 @@ vault_move_all() {
       if [ "$v" = "$rel" ]; then set_field "$ev" note "$nrel"; else set_field "$ev" note "${nrel%.gpg}"; fi
     done < <(grep -rlxF -e "note: $rel" -e "note: ${rel%.gpg}" "${EVROOTS[@]}" 2>/dev/null)
   done
-  # recordings named STAMP.mic.ext / STAMP.system.ext go to audio/YYYY/MM/DD/STAMP/mic.ext
+  # Finished recordings left loose (STAMP.mic.ogg, STAMP.system.ogg) go to audio/YYYY/MM/DD/STAMP/mic.ogg.
+  # Never touch .wav files (a recording or a transcription may be using them) nor anything already inside a STAMP folder.
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    base=${f##*/}; stamp=${base:0:17}; ex="$(audio_dir "${stamp:0:10}")/$stamp"
+    base=${f##*/}; stamp=${base:0:17}
+    case "$(basename "$(dirname "$f")")" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]*) continue ;; esac
+    ex="$(audio_dir "${stamp:0:10}")/$stamp"
     mkdir -p "$ex"; [ -e "$ex/${base:18}" ] || mv "$f" "$ex/${base:18}"
-  done < <(find "$DATA/audio" -type f -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].*' 2>/dev/null)
+  done < <(find "$DATA/audio" -type f \( -name '*.ogg' -o -name '*.ogg.gpg' \) -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9].*' 2>/dev/null)
   return 0
 }
 # Delete the hubs, remove empty folders and give every event and note its tags, links and hubs again.
