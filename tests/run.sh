@@ -275,9 +275,21 @@ AUTOS='cd "$TCAL_HOME"; for f in common theme anim date events views grid notes 
 TCAL_DATA="$AD" TCAL_CONFIG="$AC0" TCAL_HOME="$PWD" "$BASH" -c "$AUTOS; auto_push" >/dev/null 2>&1
 check "auto push on close" "pushed-on-close" "$(git -C "$RM" ls-tree -r --name-only main 2>/dev/null)"
 AC="$T/autoclone"; git clone -q "$RM" "$AC" 2>/dev/null; echo x > "$AC/from-other-pc.txt"
-git -C "$AC" add -A; git -C "$AC" -c user.email=a@b -c user.name=t commit -qm other; git -C "$AC" push -q origin HEAD:main
+git -C "$AC" add -A; git -C "$AC" -c user.email=a@b -c user.name=t commit -qm other; git -C "$AC" push -q origin HEAD:main 2>/dev/null
 TCAL_DATA="$AD" TCAL_CONFIG="$AC0" TCAL_HOME="$PWD" "$BASH" -c "$AUTOS; auto_pull" >/dev/null 2>&1
 [ -f "$AD/from-other-pc.txt" ] && echo "ok   auto pull on open" || { echo "FAIL auto pull on open"; FAIL=1; }
+# Vault under its own Git (like the Obsidian Git plugin): tcal syncs that repository, with an empty nested one removed
+VR="$T/vremote"; VG="$T/vgit"; VC="$T/vgconf"; git init -q --bare -b main "$VR" 2>/dev/null || git init -q --bare "$VR"
+mkdir -p "$VG/TCAL" "$VG/CODE"; git -C "$VG" init -q -b main 2>/dev/null || git -C "$VG" init -q; git -C "$VG" remote add origin "$VR"
+echo code > "$VG/CODE/a.txt"; git -C "$VG" add -A; git -C "$VG" -c user.email=a@b -c user.name=t commit -qm "vault backup"; git -C "$VG" push -q origin HEAD:main
+git -C "$VG/TCAL" init -q; printf 'REMIND_DEFAULT=15\nVAULT_DIR=%s\nAUTO_SYNC=1\n' "$VG" > "$VC"
+echo | TCAL_DATA="$VG/TCAL" TCAL_CONFIG="$VC" "$BASH" ./tcal add "Vault synced" 2099-08-01 10:00 11:00 work >/dev/null 2>&1
+TCAL_DATA="$VG/TCAL" TCAL_CONFIG="$VC" "$BASH" ./tcal sync-setup >/dev/null 2>&1
+[ ! -d "$VG/TCAL/.git" ] && echo "ok   empty nested repository removed" || { echo "FAIL empty nested repository removed"; FAIL=1; }
+echo "dirty" > "$VG/CODE/a.txt"
+TCAL_DATA="$VG/TCAL" TCAL_CONFIG="$VC" TCAL_HOME="$PWD" "$BASH" -c "$AUTOS; auto_pull; auto_push" >/dev/null 2>&1
+check "vault event pushed to the vault repository" "TCAL/WORK/events/2099/08/01/2099-08-01_100000_vault-synced.md" "$(git -C "$VR" ls-tree -r --name-only main 2>/dev/null)"
+check "other vault files left alone" "dirty" "$(cat "$VG/CODE/a.txt")"
 echo "Temporary files: $T"
 [ $FAIL = 0 ] && echo "ALL TESTS PASSED"
 exit $FAIL

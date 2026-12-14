@@ -158,5 +158,5 @@ doctor() {
     Darwin) check "reminder agent" test -f "$HOME/Library/LaunchAgents/local.tcal.remind.plist" ;;
   esac
   if vault_on; then check "Obsidian vault ($VAULT_DIR)" test -d "$VAULT_DIR"
-  else check "data folder is a Git repository" test -d "$DATA/.git"; check "Git remote" git -C "$DATA" remote get-url origin; fi
+  else check "data folder is in a Git repository" repo_ok; check "Git remote" git -C "$DATA" remote get-url origin; fi
 }

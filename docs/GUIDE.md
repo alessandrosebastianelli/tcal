@@ -421,7 +421,7 @@ In this mode:
   WORK-events-2026 > WORK-events-2026-12 > WORK-events-2026-12-09. Changing an event's calendar or date moves the file.
 - Events imported from Google Calendar go to `TCAL/<CALENDAR>/events/gcal/` without tags or hubs, to keep the graph clean.
 - `tcal vault rebuild` recreates every hub, tag and link and moves misplaced events, notes and recordings (use it after updating from an older version).
-- Git works **only inside the `TCAL` folder** (`tcal sync-setup` creates the repository there and asks for the private remote; the installer offers it). tcal pulls when it opens and pushes when it closes, so you do not depend on Obsidian being open. Do not put the same folder under a second Git (for example the Obsidian Git plugin on `brain/`): add `TCAL/` to the `.gitignore` of `brain/`. `TCAL/.gitignore` keeps `audio/` and `*/events/gcal/` out of Git.
+- Git: tcal and the Obsidian Git plugin can work together on the **same repository** of the vault. If `brain/` is already a Git repository, `TCAL/` is part of it: tcal commits only the files inside `TCAL/` (one commit per file), pulls when it opens (`--rebase --autostash`, so your other uncommitted vault files are kept) and pushes when it closes. Do not create a second repository inside `TCAL/`: `tcal sync-setup` removes an empty one. If the vault has no Git, `tcal sync-setup` creates one inside `TCAL/` and asks for the remote. Work on one computer at a time.
 - `tcal vault /path` on an existing installation offers to move your data into `TCAL/` and to sort the old notes and events into the
   new folders. Encrypted notes are moved but get no tags (they cannot be edited).
 
