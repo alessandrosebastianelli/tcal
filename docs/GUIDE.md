@@ -365,7 +365,7 @@ Use a second, **private** repository for your data, never the code repository.
     git -C /path/to/tcal-data remote add origin https://github.com/USER/tcal-data.git
     tcal sync
 
-Audio is not committed. On another computer, clone the data repository first and give that
+From version 0.9, `tcal` pulls when it opens (the interface) and pushes when it closes; `AUTO_SYNC=0` in the config turns this off, and `tcal sync` still works by hand. Audio is not committed. On another computer, clone the data repository first and give that
 folder to the installer.
 
 ## 10. Configuration
@@ -421,9 +421,7 @@ In this mode:
   WORK-events-2026 > WORK-events-2026-12 > WORK-events-2026-12-09. Changing an event's calendar or date moves the file.
 - Events imported from Google Calendar go to `TCAL/<CALENDAR>/events/gcal/` without tags or hubs, to keep the graph clean.
 - `tcal vault rebuild` recreates every hub, tag and link and moves misplaced events, notes and recordings (use it after updating from an older version).
-- tcal does **not** use its own Git (auto-commit, sync, history) any more: your vault sync is the backup. Audio
-  recordings stay in `TCAL/audio/`; `TCAL/.gitignore` (created by tcal) keeps `audio/` and `*/events/gcal/` out of Git, remove
-  the line if you want them in your vault's Git.
+- Git works **only inside the `TCAL` folder** (`tcal sync-setup` creates the repository there and asks for the private remote; the installer offers it). tcal pulls when it opens and pushes when it closes, so you do not depend on Obsidian being open. Do not put the same folder under a second Git (for example the Obsidian Git plugin on `brain/`): add `TCAL/` to the `.gitignore` of `brain/`. `TCAL/.gitignore` keeps `audio/` and `*/events/gcal/` out of Git.
 - `tcal vault /path` on an existing installation offers to move your data into `TCAL/` and to sort the old notes and events into the
   new folders. Encrypted notes are moved but get no tags (they cannot be edited).
 

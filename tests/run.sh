@@ -172,7 +172,7 @@ check "search finds vault notes" "Agenda" "$(vt search Agenda)"
 vt note quick "vault quick" >/dev/null
 check "quick note goes to INBOX" "vault quick" "$(find "$T"/vault/TCAL/INBOX/quick -name "*_quick.md" -exec cat {} + 2>/dev/null)"
 [ ! -d "$T/vault/TCAL/.git" ] && echo "ok   vault has no own git" || { echo "FAIL vault has no own git"; FAIL=1; }
-check "sync explains vault mode" "Vault mode" "$(vt sync 2>&1)"
+check "sync explains vault mode" "not a Git repository" "$(vt sync 2>&1)"
 # events in the vault: calendar/events/year/month/day, tags, hubs at every level, moved when the calendar changes
 echo | vt add "Vault ev" 2099-03-02 10:00 11:00 work >/dev/null 2>&1
 VE="$T/vault/TCAL/WORK/events/2099/03/02/2099-03-02_100000_vault-ev.md"
@@ -266,6 +266,18 @@ echo | t add "Versioned" 2099-05-05 10:00 11:00 family >/dev/null
 check "descriptive commit" "event(family): add 2099-05-05_100000_versioned" "$(git -C "$TCAL_DATA" log -1 --format=%s)"
 check "clean tree" "[]" "[$(git -C "$TCAL_DATA" status --porcelain)]"
 check "history" "event(family)" "$(printf '1\n' | t history)"
+# Auto sync: pull on open, push on close (own Git repository, only the data folder)
+AD="$T/asdata"; AC0="$T/asconf"; RM="$T/autoremote"; printf 'REMIND_DEFAULT=15\n' > "$AC0"
+git init -q --bare -b main "$RM" 2>/dev/null || git init -q --bare "$RM"
+echo | TCAL_DATA="$AD" TCAL_CONFIG="$AC0" "$BASH" ./tcal add "Pushed on close" 2099-07-01 10:00 11:00 work >/dev/null
+TCAL_DATA="$AD" TCAL_CONFIG="$AC0" "$BASH" ./tcal sync-setup <<< "$RM" >/dev/null 2>&1
+AUTOS='cd "$TCAL_HOME"; for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync gcal ui; do . lib/$f.sh; done'
+TCAL_DATA="$AD" TCAL_CONFIG="$AC0" TCAL_HOME="$PWD" "$BASH" -c "$AUTOS; auto_push" >/dev/null 2>&1
+check "auto push on close" "pushed-on-close" "$(git -C "$RM" ls-tree -r --name-only main 2>/dev/null)"
+AC="$T/autoclone"; git clone -q "$RM" "$AC" 2>/dev/null; echo x > "$AC/from-other-pc.txt"
+git -C "$AC" add -A; git -C "$AC" -c user.email=a@b -c user.name=t commit -qm other; git -C "$AC" push -q origin HEAD:main
+TCAL_DATA="$AD" TCAL_CONFIG="$AC0" TCAL_HOME="$PWD" "$BASH" -c "$AUTOS; auto_pull" >/dev/null 2>&1
+[ -f "$AD/from-other-pc.txt" ] && echo "ok   auto pull on open" || { echo "FAIL auto pull on open"; FAIL=1; }
 echo "Temporary files: $T"
 [ $FAIL = 0 ] && echo "ALL TESTS PASSED"
 exit $FAIL

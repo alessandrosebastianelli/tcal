@@ -1,7 +1,6 @@
 # Synchronise the data folder with its own private Git repository.
 data_sync() {
   gcal_sync
-  vault_on && { echo "Vault mode: the backup and sync of your vault take care of the data."; return 0; }
   have git || { echo "git is not installed."; return 1; }
   [ -d "$DATA/.git" ] || { echo "Data folder is not a Git repository. Run install.sh."; return 1; }
   commit_changes || return 1
@@ -11,4 +10,38 @@ data_sync() {
     git -C "$DATA" pull --rebase -q origin "$b" || { echo "Pull failed: resolve conflicts in $DATA"; return 1; }
   fi
   git -C "$DATA" push -qu origin "$b" && echo "Synced."
+}
+
+# Automatic sync of the data folder (in vault mode: only the TCAL folder): pull when tcal opens, push when it closes.
+# It needs a Git repository with a remote; AUTO_SYNC=0 in the config turns it off. Failures only print a warning.
+auto_sync_ready() {
+  [ "${AUTO_SYNC:-1}" = 0 ] && return 1
+  have git && [ -d "$DATA/.git" ] && git -C "$DATA" remote get-url origin >/dev/null 2>&1
+}
+git_net() { if have timeout; then GIT_TERMINAL_PROMPT=0 timeout 30 git "$@"; else GIT_TERMINAL_PROMPT=0 git "$@"; fi; }
+auto_pull() {
+  auto_sync_ready || return 0
+  commit_changes >/dev/null 2>&1
+  local b; b=$(git -C "$DATA" symbolic-ref --short HEAD 2>/dev/null) || return 0
+  git_net -C "$DATA" ls-remote --exit-code --heads origin "$b" >/dev/null 2>&1 || return 0
+  git_net -C "$DATA" pull --rebase -q origin "$b" >/dev/null 2>&1 || echo "tcal: sync on open failed (offline or conflict in $DATA)." >&2
+  return 0
+}
+auto_push() {
+  auto_sync_ready || return 0
+  commit_changes >/dev/null 2>&1
+  local b; b=$(git -C "$DATA" symbolic-ref --short HEAD 2>/dev/null) || return 0
+  git_net -C "$DATA" push -qu origin "$b" >/dev/null 2>&1 || echo "tcal: sync on close failed (offline?). Run 'tcal sync' later." >&2
+  return 0
+}
+# Create the Git repository of the data folder (also inside a vault: only TCAL) and set the remote.
+sync_setup() {
+  have git || { echo "git is not installed."; return 1; }
+  mkdir -p "$DATA"
+  [ -d "$DATA/.git" ] || { git -C "$DATA" init -q && git -C "$DATA" symbolic-ref HEAD refs/heads/main; }
+  if ! git -C "$DATA" remote get-url origin >/dev/null 2>&1; then
+    local url; read -r -p "Private remote URL (empty to skip): " url
+    [ -n "$url" ] && git -C "$DATA" remote add origin "$url"
+  fi
+  echo "Git ready in $DATA. tcal pulls when it opens and pushes when it closes (AUTO_SYNC=0 in the config turns it off)."
 }

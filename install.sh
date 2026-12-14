@@ -94,12 +94,8 @@ if have ollama; then
   if yes_ "Choose the summary model now (the Ollama server is started for you if needed)?"; then "$SRC/tcal" summary-model; fi
 else echo "Ollama not found (optional): https://ollama.com/download"; fi
 
-if [ -n "${VAULT_DIR:-}" ]; then echo "Obsidian vault: $VAULT_DIR (tcal does not use its own Git; sync the vault as you already do)."
-elif [ "$GITMODE" != no ] && have git && { [ "$GITMODE" = yes ] || yes_ "Use Git for the data folder?"; }; then
-  mkdir -p "$DATA"; [ -d "$DATA/.git" ] || { git -C "$DATA" init -q && git -C "$DATA" symbolic-ref HEAD refs/heads/main; }
-  if ! git -C "$DATA" remote get-url origin >/dev/null 2>&1; then
-    read -r -p "Private remote URL (empty to skip): " URL; [ -n "$URL" ] && git -C "$DATA" remote add origin "$URL"
-  fi
+if [ "$GITMODE" != no ] && have git && { [ "$GITMODE" = yes ] || yes_ "Use Git for the data folder (in a vault: only the TCAL folder; tcal pulls on open and pushes on close)?"; }; then
+  "$SRC/tcal" sync-setup
 fi
 if yes_ "Enable reminders and the 08:30 agenda?"; then
   T="$HOME/.local/bin/tcal"

@@ -66,7 +66,7 @@ trap 'exit 143' TERM
 init_data
 cmd="${1:-ui}"; [ $# -gt 0 ] && shift
 case "$cmd" in
-  ui) ui_main ;;
+  ui) auto_pull; ui_main; rc=$?; auto_push; exit $rc ;;
   year|month|week|day) d="${1:-$(today)}"; valid_date "$d" || die "Invalid date: $d"; "view_$cmd" "$d" ;;
   add) event_add "$@" ;;
   list) event_list "${1:-}" ;;
@@ -109,6 +109,7 @@ case "$cmd" in
   process) [ $# -ge 1 ] || die "Give at least one audio file"; process_cmd "$@" ;;
   export) export_ics "${1:-$DATA/tcal.ics}" ;;
   sync) data_sync ;;
+  sync-setup) sync_setup ;;
   gcal) gcal_cmd "$@" ;;
   remind-check) remind_check ;;
   agenda) morning_agenda ;;
