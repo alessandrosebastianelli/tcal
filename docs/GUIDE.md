@@ -327,6 +327,17 @@ optionally, an Ollama summary marked as generated. Check them before relying on 
   disabled devices, enable) or install a virtual audio cable, and it will appear in the list. Without it only your own voice
   is recorded ("0) none"). To skip the menus set `MIC_DEVICE` and `SYSTEM_DEVICE` (`ffmpeg -list_devices true -f dshow -i dummy`).
 
+### Background processing
+After a recording tcal asks everything first (title, language, private, summary) and then offers to run the rest **in the background**:
+transcription, summary, note and audio folder are done by a separate process while you go back to the home screen and keep using tcal
+(you can even start another recording: jobs run one at a time, in order). A progress bar appears under the calendar
+(`▶ Transcribing (Me) 42% [████░░░░] Title`); when it ends tcal shows a notification and the note is ready.
+
+- Answer `n` to run it in the foreground as before. To skip the question set `PROCESS_BG=yes` (always background) or `PROCESS_BG=no` in the config.
+- `tcal jobs` lists the jobs; a failed job keeps its log next to the status file in `TCAL/.state/jobs/`. Your audio is never deleted if a job fails.
+- With "Private", the password is asked first and passed to the job through its environment only (it is never written to a file).
+- Git sync does not push while a job is running; it is done at the next close.
+
 ### Quality: transcription and summary models
 The English translation is a second pass that doubles the time: set `TRANSLATE_EN=0` in the config to skip it (the summary then uses the original transcript).
 Accuracy depends mostly on the models. Choose them from **Settings** (or `tcal whisper-model` and `tcal summary-model`):
@@ -365,7 +376,7 @@ Use a second, **private** repository for your data, never the code repository.
     git -C /path/to/tcal-data remote add origin https://github.com/USER/tcal-data.git
     tcal sync
 
-From version 0.9, `tcal` pulls when it opens (the interface) and pushes when it closes; `AUTO_SYNC=0` in the config turns this off, and `tcal sync` still works by hand. Audio is not committed. On another computer, clone the data repository first and give that
+From version 0.9, `tcal` pulls when it opens (the interface) and pushes when it closes; `tcal autosync` turns this off (and on), and `tcal sync` still works by hand. Audio is not committed. On another computer, clone the data repository first and give that
 folder to the installer.
 
 ## 10. Configuration

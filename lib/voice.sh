@@ -60,10 +60,23 @@ record() {
 # transcribe WAV SPEAKER [-tr] -> "[time] Speaker: text"
 whisper_threads() { local n; n=$(nproc 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-4}"); [ "$n" -gt 8 ] && n=8; [ "$n" -ge 1 ] 2>/dev/null || n=4; echo "$n"; }
 transcribe() {
-  local out
+  local out outf wl pid p
   # -mc 0: no text carried from one segment to the next (avoids loops and invented sentences);
   # -bs 5: beam search, slower but noticeably more accurate.
-  out=$("$WHISPER_BIN" -m "$WHISPER_MODEL" -l "$LANG_A" -t "$(whisper_threads)" -mc 0 -bs 5 ${3:-} -f "$1" 2>/dev/null) || return 1
+  if [ -n "${JOB_STATUS:-}" ]; then
+    outf="$SESSION_TMP/wout.$$"; wl="$SESSION_TMP/wlog.$$"
+    "$WHISPER_BIN" -m "$WHISPER_MODEL" -l "$LANG_A" -t "$(whisper_threads)" -mc 0 -bs 5 -pp ${3:-} -f "$1" > "$outf" 2> "$wl" &
+    pid=$!
+    while kill -0 $pid 2>/dev/null; do
+      p=$(sed -n 's/.*progress = *\([0-9]*\)%.*/\1/p' "$wl" 2>/dev/null | tail -n1)
+      [ -n "$p" ] && job_status_set running "Transcribing ${JOB_WHO:-}" $(( ${JOB_BASE:-0} + p * ${JOB_SPAN:-80} / 100 ))
+      sleep 2
+    done
+    wait $pid || return 1
+    out=$(cat "$outf")
+  else
+    out=$("$WHISPER_BIN" -m "$WHISPER_MODEL" -l "$LANG_A" -t "$(whisper_threads)" -mc 0 -bs 5 ${3:-} -f "$1" 2>/dev/null) || return 1
+  fi
   printf '%s\n' "$out" | awk -v s="$2" '/^\[[0-9]/{t=substr($0,2,8); sub(/^[^]]*\] */,""); if($0!="") print "["t"] "s": "$0}'
 }
 # Ollama reads only 2-4k tokens by default and silently drops the rest of a long transcript.
@@ -183,23 +196,42 @@ M
 audio_dir() { if vault_on; then echo "$DATA/audio/${1:0:4}/${1:5:2}/${1:8:2}"; else echo "$DATA/audio"; fi; }
 process_audio() {
   have ffmpeg && have "$WHISPER_BIN" && [ -f "$WHISPER_MODEL" ] || { echo "ffmpeg, $WHISPER_BIN or model missing. Audio kept; run install.sh, then: tcal process FILE"; return 1; }
-  local title LANG_A tmp i=0 f who orig="" en="" summary="" w secret=0 PASS=""
-  if [ -n "${MIX_NOTE:-}" ]; then title="${REC_TITLE:-Meeting}"; else ask title "Title of this recording" "${REC_TITLE:-Recording}"; fi
-  ask LANG_A "Spoken language (it | en | auto)" auto
-  if confirm "Private (encrypt note and audio)?"; then get_pass new || return 1; secret=1; fi
-  tmp=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || return 1
-  echo "Transcribing, this can take a while..."
+  local PASS="" bg=0
+  if [ -n "${MIX_NOTE:-}" ]; then JB_TITLE="${REC_TITLE:-Meeting}"; else ask JB_TITLE "Title of this recording" "${REC_TITLE:-Recording}"; fi
+  ask JB_LANG "Spoken language (it | en | auto)" auto
+  JB_SECRET=0; JB_SUMMARY=0
+  if confirm "Private (encrypt note and audio)?"; then get_pass new || return 1; JB_SECRET=1; fi
+  if have ollama && confirm "Generate summary, actions and questions with Ollama ($OLLAMA_MODEL)?"; then JB_SUMMARY=1; fi
+  case "${PROCESS_BG:-ask}" in
+    yes) bg=1 ;;
+    no) ;;
+    *) read_line "Run in the background, so you can keep using tcal? [Y/n]: " && [ "$LINE" != n ] && [ "$LINE" != N ] && bg=1 ;;
+  esac
+  if [ $bg = 1 ]; then
+    job_spawn "$@" && { echo "Processing in the background: you will get a notification when the note is ready."; return 0; }
+  fi
+  process_run "$@"
+}
+# The work itself, with the answers already given (JB_*): transcription, summary, note, audio folder.
+process_run() {
+  local title="$JB_TITLE" LANG_A="$JB_LANG" tmp i=0 n=$# f who orig="" en="" summary="" w secret="$JB_SECRET"
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/work.XXXXXX") || { JOB_ERR="no temporary folder"; return 1; }
+  [ -n "${JOB_STATUS:-}" ] || echo "Transcribing, this can take a while..."
   for f in "$@"; do
     if [ $i = 0 ]; then who=Me; else who=Others; fi
-    w="$tmp/$i.wav"; ffmpeg -nostdin -loglevel error -y -i "$f" -ac 1 -ar 16000 -af "highpass=f=80,dynaudnorm=f=250:g=15" "$w" || { rm -rf "$tmp"; return 1; }
-    transcribe "$w" $who >> "$tmp/orig" || { echo "Transcription failed. Audio kept."; rm -rf "$tmp"; return 1; }
+    JOB_WHO="($who)"; JOB_BASE=$((i*80/n)); JOB_SPAN=$((80/n))
+    job_status_set running "Preparing audio" $JOB_BASE
+    w="$tmp/$i.wav"; ffmpeg -nostdin -loglevel error -y -i "$f" -ac 1 -ar 16000 -af "highpass=f=80,dynaudnorm=f=250:g=15" "$w" || { JOB_ERR="audio conversion failed"; rm -rf "$tmp"; return 1; }
+    transcribe "$w" $who >> "$tmp/orig" || { echo "Transcription failed. Audio kept."; JOB_ERR="transcription failed (audio kept)"; rm -rf "$tmp"; return 1; }
     [ "$LANG_A" = en ] || [ "${TRANSLATE_EN:-1}" = 0 ] || transcribe "$w" $who -tr >> "$tmp/en"
     i=$((i+1))
   done
   orig=$(sort "$tmp/orig"); [ -f "$tmp/en" ] && en=$(sort "$tmp/en")
-  if have ollama && confirm "Generate summary, actions and questions with Ollama ($OLLAMA_MODEL)?"; then
+  if [ "$JB_SUMMARY" = 1 ]; then
+    job_status_set running "Summarising" 85
     summary=$(printf '%s\n' "${en:-$orig}" | summarize_text) || { echo "Summary skipped. Later: tcal summarize"; summary=""; }
   fi
+  job_status_set running "Saving note" 92
   local note
   if [ -n "${MIX_NOTE:-}" ]; then
     # Mix: keep what was typed during the meeting and add the AI summary on top and the transcripts at the end.
@@ -209,7 +241,7 @@ process_audio() {
       awk 'n>=2{print} /^---$/{n++}' "$MIX_NOTE"; echo
       [ -n "$en" ] && printf '## Transcript in English (automatic translation)\n%s\n\n' "$en"
       printf '## Original Transcript (automatic)\n%s\n' "$orig"; } > "$merged"
-    if [ $secret = 1 ]; then enc_to "$merged" "$MIX_NOTE.gpg" || { echo "Encryption failed, files in $tmp"; return 1; }; rm -f "$MIX_NOTE"; note="$MIX_NOTE.gpg"
+    if [ $secret = 1 ]; then enc_to "$merged" "$MIX_NOTE.gpg" || { JOB_ERR="encryption failed (files in $tmp)"; echo "Encryption failed, files in $tmp"; return 1; }; rm -f "$MIX_NOTE"; note="$MIX_NOTE.gpg"
     else cp "$merged" "$MIX_NOTE"; fi
   else
   note=$(note_path "$(today)" "$title" "${REC_CAT:-work}" recordings)
@@ -218,7 +250,7 @@ process_audio() {
     [ -n "$summary" ] && printf '## AI Summary (generated by Ollama - please verify)\n%s\n\n' "$summary"
     [ -n "$en" ] && printf '## Transcript in English (automatic translation)\n%s\n\n' "$en"
     printf '## Original Transcript (automatic)\n%s\n' "$orig"; } > "$note"
-  if [ $secret = 1 ]; then local out; out="$(note_path "$(today)" "$title" "${REC_CAT:-work}" recordings).gpg"; enc_to "$note" "$out" || { echo "Encryption failed, files in $tmp"; return 1; }; note="$out"; fi
+  if [ $secret = 1 ]; then local out; out="$(note_path "$(today)" "$title" "${REC_CAT:-work}" recordings).gpg"; enc_to "$note" "$out" || { JOB_ERR="encryption failed (files in $tmp)"; echo "Encryption failed, files in $tmp"; return 1; }; note="$out"; fi
   [ $secret = 1 ] || vault_register "$note" "${REC_CAT:-work}"
   fi
   # Audio: one folder per recording, DATE_HHMMSS_title, with mic.ogg and system.ogg (Opus).
@@ -229,6 +261,7 @@ process_audio() {
     *) ts=$(date +%Y-%m-%d_%H%M%S); dest="$(audio_dir "$(today)")/${ts}_$(slug "${title:-recording}")" ;;
   esac
   mkdir -p "$dest"
+  job_status_set running "Saving audio" 96
   for f in "$@"; do
     if [ $k2 = 0 ]; then nm=mic; else nm=system; fi; k2=$((k2+1))
     w="$dest/$nm.ogg"
@@ -241,6 +274,7 @@ process_audio() {
   [ $secret = 1 ] || add_field "$note" audio "${dest#$DATA/}"
   rm -rf "$tmp"
   LAST_NOTE="$note"
+  [ -n "${JB_EV:-}" ] && [ -f "$JB_EV" ] && set_field "$JB_EV" note "${note#$DATA/}"
   echo "Note saved: ${note#$DATA/}"
 }
 # Record and attach the result to an event.
@@ -380,7 +414,7 @@ meeting_mix() {
   [ -s "${REC_FILES[0]}" ] || { echo "Recording failed. Your notes are in ${note#$DATA/}"; return 1; }
   for f in "${REC_FILES[@]}"; do [ -s "$f" ] && files[${#files[@]}]="$f"; done
   LAST_NOTE=""
-  MIX_NOTE="$note" REC_TITLE="$title" REC_CAT="$cat" process_audio "${files[@]}"
+  JB_EV="$ev" MIX_NOTE="$note" REC_TITLE="$title" REC_CAT="$cat" process_audio "${files[@]}"
   if [ -n "$LAST_NOTE" ] && [ -n "$ev" ]; then set_field "$ev" note "${LAST_NOTE#$DATA/}"; fi
   return 0
 }
@@ -409,7 +443,7 @@ process_cmd() {
   fi
   if [ -n "$note" ]; then
     LAST_NOTE=""
-    MIX_NOTE="$note" REC_TITLE="${title:-Meeting}" process_audio "$@" || return 1
+    JB_EV="$ev" MIX_NOTE="$note" REC_TITLE="${title:-Meeting}" process_audio "$@" || return 1
     [ -n "$ev" ] && [ -n "$LAST_NOTE" ] && set_field "$ev" note "${LAST_NOTE#$DATA/}"
     return 0
   fi

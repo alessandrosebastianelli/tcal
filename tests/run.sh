@@ -87,7 +87,7 @@ printf '#!/bin/bash\nout="${@: -1}"\ncase " $* " in *volumedetect*) echo "max_vo
 printf '#!/bin/bash\necho "[00:00:01.000 --> 00:00:03.000]   hello team"\n' > "$T/fbin/whisper-cli"
 printf '#!/bin/bash\necho "- my typed note" >> "$1"; sleep 1\n' > "$T/fbin/fakeeditor"
 chmod +x "$T/fbin/"*; touch "$T/model.bin"
-printf 'WHISPER_BIN=whisper-cli\nWHISPER_MODEL=%s\nEDITOR_CMD=fakeeditor\nMIC_DEVICE=fakemic\nSYSTEM_DEVICE=fakesys\n' "$T/model.bin" > "$T/mixconf"
+printf 'WHISPER_BIN=whisper-cli\nWHISPER_MODEL=%s\nEDITOR_CMD=fakeeditor\nMIC_DEVICE=fakemic\nSYSTEM_DEVICE=fakesys\nPROCESS_BG=no\n' "$T/model.bin" > "$T/mixconf"
 # model menus, summary context, Windows device menus (all with fakes)
 mkdir -p "$T/mbin" "$T/wbin"
 cat > "$T/mbin/ollama" <<'E'
@@ -266,6 +266,15 @@ echo | t add "Versioned" 2099-05-05 10:00 11:00 family >/dev/null
 check "descriptive commit" "event(family): add 2099-05-05_100000_versioned" "$(git -C "$TCAL_DATA" log -1 --format=%s)"
 check "clean tree" "[]" "[$(git -C "$TCAL_DATA" status --porcelain)]"
 check "history" "event(family)" "$(printf '1\n' | t history)"
+# Background processing: questions first, work in a detached job, status file, note and audio folder at the end
+cp "$T/mixconf" "$T/bgconf"; echo "PROCESS_BG=yes" >> "$T/bgconf"
+BGOUT=$(printf '\nBg test\nit\nn\nn\n' | PATH="$T/fbin:$PATH" TCAL_CONFIG="$T/bgconf" "$BASH" ./tcal process "$T/a.wav" 2>&1)
+check "background job starts" "background" "$BGOUT"
+for _ in $(seq 1 40); do ls "$TCAL_DATA"/.state/jobs/*.status >/dev/null 2>&1 && [ "$(head -n1 "$TCAL_DATA"/.state/jobs/*.status 2>/dev/null | grep -c done)" -ge 1 ] && break; sleep 1; done
+check "background job finished" "done" "$(cat "$TCAL_DATA"/.state/jobs/*.status 2>/dev/null)"
+check "background note has the transcript" "Me: hello team" "$(find "$TCAL_DATA" -name '*_bg-test.md' -exec cat {} + 2>/dev/null)"
+check "background audio folder" "_bg-test/mic.ogg" "$(find "$TCAL_DATA/audio" -name mic.ogg 2>/dev/null)"
+check "jobs command shows it" "Bg test" "$(TCAL_CONFIG="$T/bgconf" "$BASH" ./tcal jobs 2>&1)"
 # Auto sync: pull on open, push on close (own Git repository, only the data folder)
 AD="$T/asdata"; AC0="$T/asconf"; RM="$T/autoremote"; printf 'REMIND_DEFAULT=15\n' > "$AC0"
 git init -q --bare -b main "$RM" 2>/dev/null || git init -q --bare "$RM"

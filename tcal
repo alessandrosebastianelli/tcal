@@ -4,7 +4,7 @@ set -u
 SRC="${BASH_SOURCE[0]}"
 while [ -L "$SRC" ]; do SRC="$(readlink "$SRC")"; done
 TCAL_HOME="$(cd "$(dirname "$SRC")" && pwd)"
-for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice sync gcal vault ui; do
+for f in common theme anim date events views grid notes tasks crypto export stats extras slots trash repeat pick form import history menu remind voice jobs sync gcal vault ui; do
   . "$TCAL_HOME/lib/$f.sh"
 done
 
@@ -45,6 +45,7 @@ Usage: tcal [command]
   summarize [NOTE]               add the AI summary to a note that already has a transcript
   meeting                        type notes while recording: one note with your notes, summary and transcript
   process AUDIO...               transcribe existing audio (mic [system])
+  jobs                           background processing jobs (transcription, summary)
   export [FILE.ics]              export events to iCalendar
   sync                           commit, pull and push the data repository
   gcal [setup|sync|status]       import GNOME Calendar / Google calendars (read only)
@@ -54,6 +55,7 @@ H
 
 # All temporary files (possibly plain text) live in one private folder removed on exit.
 umask 077
+export ORIG_TMPDIR="${TMPDIR:-/tmp}"
 SESSION_TMP=$(mktemp -d "${TMPDIR:-/tmp}/tcal.XXXXXX") || exit 1
 export TMPDIR="$SESSION_TMP"
 # Always leave the terminal with mouse reporting off (also repairs a terminal left in that mode by a killed tcal).
@@ -66,7 +68,7 @@ trap 'exit 143' TERM
 init_data
 cmd="${1:-ui}"; [ $# -gt 0 ] && shift
 case "$cmd" in
-  ui) auto_pull; ui_main; rc=$?; auto_push; exit $rc ;;
+  ui) ui_main ;;
   year|month|week|day) d="${1:-$(today)}"; valid_date "$d" || die "Invalid date: $d"; "view_$cmd" "$d" ;;
   add) event_add "$@" ;;
   list) event_list "${1:-}" ;;
@@ -110,6 +112,8 @@ case "$cmd" in
   export) export_ics "${1:-$DATA/tcal.ics}" ;;
   sync) data_sync ;;
   sync-setup) sync_setup ;;
+  jobs) jobs_cmd ;;
+  job) job_cmd "$@" ;;
   gcal) gcal_cmd "$@" ;;
   remind-check) remind_check ;;
   agenda) morning_agenda ;;
@@ -117,5 +121,5 @@ case "$cmd" in
   *) usage; exit 1 ;;
 esac
 rc=$?
-case "$cmd" in ui|remind-check|agenda|sync|help|-h|--help) ;; *) vault_organize; auto_commit ;; esac
+case "$cmd" in ui|job|jobs|remind-check|agenda|sync|help|-h|--help) ;; *) vault_organize; auto_commit ;; esac
 exit $rc

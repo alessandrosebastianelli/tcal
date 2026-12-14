@@ -13,9 +13,10 @@ data_sync() {
 }
 
 # Automatic sync of the data folder (in vault mode: only the TCAL folder): pull when tcal opens, push when it closes.
-# It needs a Git repository with a remote; AUTO_SYNC=0 in the config turns it off. Failures only print a warning.
+# It needs a Git repository with a remote; tcal autosync turns it off. Failures only print a warning.
 auto_sync_ready() {
-  [ "${AUTO_SYNC:-1}" = 0 ] && return 1
+  [ "${AUTOSYNC:-1}" = 1 ] || return 1
+  jobs_running && return 1
   repo_ok && git -C "$DATA" remote get-url origin >/dev/null 2>&1
 }
 git_net() { if have timeout; then GIT_TERMINAL_PROMPT=0 timeout 30 git "$@"; else GIT_TERMINAL_PROMPT=0 git "$@"; fi; }
@@ -52,5 +53,5 @@ sync_setup() {
     local url; read -r -p "Private remote URL (empty to skip): " url
     [ -n "$url" ] && git -C "$DATA" remote add origin "$url"
   fi
-  echo "Git ready in $DATA. tcal pulls when it opens and pushes when it closes (AUTO_SYNC=0 in the config turns it off)."
+  echo "Git ready in $DATA. tcal pulls when it opens and pushes when it closes (tcal autosync turns it off)."
 }

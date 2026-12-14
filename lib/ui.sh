@@ -36,7 +36,8 @@ draw() {
   echo
   stats_line
   footer M:enu a:dd e:dit i:'quick note' t:oday U:pcoming q:uit
-  printf '\033[2m1-5/Space: menus | arrows move | v select event, Shift+arrows move, +/- resize\033[0m'
+  printf '\033[2m1-5/Space: menus | arrows move | v select event, Shift+arrows move, +/- resize\033[0m\n'
+  jobs_bar
 }
 # Translate a left click at column $1, row $2 into a selection or a command key.
 click() {
@@ -90,6 +91,11 @@ read_input() {
   while ! IFS= read -r -s -n1 -t $TICK c; do
     [ -n "$RESIZED" ] && { RESIZED=""; return; }
     animate
+    # redraw when a background job changes (every 2 seconds at most)
+    if [ $((SECONDS-${JOBS_T:-0})) -ge 2 ]; then
+      JOBS_T=$SECONDS; c=$(jobs_sig)
+      [ "$c" = "${JOBS_SIG:-}" ] || { JOBS_SIG="$c"; return; }
+    fi
   done
   [ "$c" = $'\033' ] || { KEY="${c:-d}"; return; }
   read -r -s -n1 -t 1 c || return; [ "$c" = '[' ] || return
@@ -108,7 +114,7 @@ ui_main() {
   [ -t 0 ] || die "The interface needs a terminal. See: tcal help"
   view=week; NEXT=""; IN_UI=1; CUR=$(today)
   gcal_sync >/dev/null 2>&1
-  auto_sync
+  auto_pull
   theme_on; anim_init
   RESIZED=""; SEL=""; SEL_KEY=""
   trap 'RESIZED=1' WINCH
@@ -150,5 +156,5 @@ ui_main() {
       q) break ;;
     esac
   done
-  mouse_off; theme_off; clear; auto_commit; auto_sync
+  mouse_off; theme_off; clear; auto_commit; auto_push
 }

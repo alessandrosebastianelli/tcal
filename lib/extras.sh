@@ -122,9 +122,9 @@ backup() {
 }
 
 # --- Auto-sync ------------------------------------------------------------
-auto_sync() { [ "${AUTOSYNC:-0}" = 1 ] && { echo "Auto-sync..."; GIT_TERMINAL_PROMPT=0 data_sync; }; return 0; }
+auto_sync() { return 0; }  # pull on open and push on close: auto_pull / auto_push (lib/sync.sh)
 toggle_autosync() {
-  if [ "${AUTOSYNC:-0}" = 1 ]; then set_conf AUTOSYNC 0; echo "Auto-sync disabled."
+  if [ "${AUTOSYNC:-1}" = 1 ]; then set_conf AUTOSYNC 0; echo "Auto-sync disabled."
   else set_conf AUTOSYNC 1; echo "Auto-sync enabled: runs when the interface opens and closes."; fi
 }
 
